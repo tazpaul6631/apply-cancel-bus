@@ -21,6 +21,14 @@ android/build
 ios/App/Pods
 ios/App/build
 
+# Android signing (NEVER commit these)
+*.jks
+*.keystore
+keystore_base64.txt
+android/keystore.properties
+android/app/*.jks
+android/app/*.keystore
+
 # SQLite wasm copy (regenerated on postinstall)
 public/sql-wasm.wasm
 
