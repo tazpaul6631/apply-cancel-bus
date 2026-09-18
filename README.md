@@ -47,7 +47,7 @@ API URL cũng sửa được trong **Cài đặt**.
 - Cân điện tử qua USB Serial hoặc Bluetooth LE
 - Chụp ảnh, quay video → file disk; SQLite chỉ lưu path
 - Export Excel / CSV / PDF, backup JSON
-- i18n: English (mặc định), Tiếng Việt, 繁體中文 (`zh-TW`)
+- i18n: Tiếng Việt (mặc định), English, 繁體中文 (`zh-TW`)
 
 ## Lưu trữ
 
@@ -83,7 +83,7 @@ CRUD vẫn chạy khi API chưa có; lệnh nằm outbox.
 
 Chọn ngôn ngữ trên thanh trên hoặc Cài đặt (lưu SQLite).
 
-Fallback key thiếu: `zh-TW` → `vi` → `en`.
+Fallback key thiếu: `zh-TW` → `vi` → `en`. Mặc định UI: `vi`.
 
 ## Android / CI
 
