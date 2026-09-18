@@ -106,22 +106,24 @@ async function toggleNfc() {
         <div v-if="product">{{ t('scan.matched', { sku: product.sku, name: product.name }) }}</div>
         <div v-else>{{ t('scan.unmatched') }}</div>
       </div>
-      <div style="display:flex;gap:8px;margin-top:12px">
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
         <InputText id="manual-input" name="manual-input" v-model="manual" :placeholder="t('scan.manualPlaceholder')"
-          style="flex:1" />
+          style="flex:1;min-width:8rem" />
         <Button :label="t('common.save')" @click="saveManual" />
       </div>
     </div>
-    <div class="panel" style="grid-column: span 3">
+    <div class="panel stat-span">
       <h3>{{ t('scan.history') }}</h3>
-      <DataTable :value="logs" paginator :rows="8">
-        <Column field="kind" :header="t('scan.kind')" />
-        <Column field="value" :header="t('scan.value')" />
-        <Column field="format" :header="t('scan.format')" />
-        <Column :header="t('scan.time')">
-          <template #body="{ data }">{{ formatDateTime(data.createdAt) }}</template>
-        </Column>
-      </DataTable>
+      <div class="table-wrap">
+        <DataTable :value="logs" paginator :rows="8" scrollable>
+          <Column field="kind" :header="t('scan.kind')" />
+          <Column field="value" :header="t('scan.value')" />
+          <Column field="format" :header="t('scan.format')" />
+          <Column :header="t('scan.time')">
+            <template #body="{ data }">{{ formatDateTime(data.createdAt) }}</template>
+          </Column>
+        </DataTable>
+      </div>
     </div>
   </div>
 </template>

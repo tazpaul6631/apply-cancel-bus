@@ -4,6 +4,19 @@ export function isNative(): boolean {
   return Capacitor.isNativePlatform()
 }
 
+export async function applyNativeChrome(): Promise<void> {
+  if (!isNative()) return
+  document.documentElement.classList.add('is-native')
+  try {
+    const { StatusBar, Style } = await import('@capacitor/status-bar')
+    await StatusBar.setOverlaysWebView({ overlay: true })
+    await StatusBar.setBackgroundColor({ color: '#00000000' })
+    await StatusBar.setStyle({ style: Style.Dark })
+  } catch {
+    // WebView / emulator may not support overlay.
+  }
+}
+
 export function platformName(): string {
   return Capacitor.getPlatform()
 }
@@ -29,8 +42,6 @@ export function detectDeviceShell(): DeviceShell {
   return 'web'
 }
 
-export function homePathForShell(shell = detectDeviceShell()): string {
-  if (shell === 'mobile') return '/app/mobile'
-  if (shell === 'tablet') return '/app/tablet'
+export function homePathForShell(_shell = detectDeviceShell()): string {
   return '/'
 }

@@ -48,8 +48,9 @@ async function initNative(): Promise<void> {
     nativeDb = await sqlite.createConnection(DB_NAME, false, 'no-encryption', 1, false)
     await nativeDb.open()
   }
-  await nativeDb.execute('PRAGMA journal_mode = WAL;')
-  await nativeDb.execute('PRAGMA synchronous = FULL;')
+  // Android execSQL cannot run PRAGMA statements that return rows.
+  await nativeDb.query('PRAGMA journal_mode = WAL;')
+  await nativeDb.query('PRAGMA synchronous = FULL;')
 }
 
 async function initWeb(): Promise<void> {

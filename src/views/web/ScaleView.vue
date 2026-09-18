@@ -75,17 +75,19 @@ async function wrap(fn: () => Promise<unknown>) {
 
   <div class="panel" style="margin-top:16px">
     <h3>{{ t('scale.history') }}</h3>
-    <DataTable :value="rows" paginator :rows="10">
-      <Column field="weight" :header="t('scale.weight')" />
-      <Column field="unit" :header="t('scale.unit')" />
-      <Column :header="t('scale.stable')">
-        <template #body="{ data }">{{ data.stable ? t('common.yes') : t('common.no') }}</template>
-      </Column>
-      <Column field="source" :header="t('scale.source')" />
-      <Column field="raw" :header="t('scale.raw')" />
-      <Column :header="t('scale.time')">
-        <template #body="{ data }">{{ formatDateTime(data.createdAt) }}</template>
-      </Column>
-    </DataTable>
+    <div class="table-wrap">
+      <DataTable :value="rows" paginator :rows="10" scrollable>
+        <Column field="weight" :header="t('scale.weight')" />
+        <Column field="unit" :header="t('scale.unit')" />
+        <Column :header="t('scale.stable')">
+          <template #body="{ data }">{{ data.stable ? t('common.yes') : t('common.no') }}</template>
+        </Column>
+        <Column field="source" :header="t('scale.source')" />
+        <Column field="raw" :header="t('scale.raw')" />
+        <Column :header="t('scale.time')">
+          <template #body="{ data }">{{ formatDateTime(data.createdAt) }}</template>
+        </Column>
+      </DataTable>
+    </div>
   </div>
 </template>

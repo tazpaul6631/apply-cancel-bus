@@ -108,13 +108,15 @@ async function wipeOutbox() {
 
   <div class="panel">
     <h3>{{ t('sync.outbox') }} ({{ outbox.length }})</h3>
-    <DataTable :value="outbox">
-      <Column field="entity" header="Entity" />
-      <Column field="action" header="Action" />
-      <Column field="retries" header="Retries" />
-      <Column :header="t('sync.createdAt')">
-        <template #body="{ data }">{{ formatDateTime(data.createdAt) }}</template>
-      </Column>
-    </DataTable>
+    <div class="table-wrap">
+      <DataTable :value="outbox" scrollable>
+        <Column field="entity" header="Entity" />
+        <Column field="action" header="Action" />
+        <Column field="retries" header="Retries" />
+        <Column :header="t('sync.createdAt')">
+          <template #body="{ data }">{{ formatDateTime(data.createdAt) }}</template>
+        </Column>
+      </DataTable>
+    </div>
   </div>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
@@ -11,7 +11,7 @@ import AppFooter from '@/components/layout/AppFooter.vue'
 import { useSyncStore } from '@/stores/sync'
 import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore } from '@/stores/auth'
-import { isNative } from '@/adapters/platform'
+import { detectDeviceShell, isNative, type DeviceShell } from '@/adapters/platform'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -21,7 +21,44 @@ const sync = useSyncStore()
 const settings = useSettingsStore()
 const auth = useAuthStore()
 const open = ref(false)
+const shell = ref<DeviceShell>(detectDeviceShell())
 const platformIsNative = computed(isNative)
+const isDrawer = computed(() => shell.value !== 'web' || platformIsNative.value)
+
+function refreshShell() {
+  shell.value = detectDeviceShell()
+}
+
+function closeSidebar() {
+  open.value = false
+}
+
+function toggleSidebar() {
+  open.value = !open.value
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') closeSidebar()
+}
+
+onMounted(() => {
+  refreshShell()
+  window.addEventListener('resize', refreshShell)
+  window.addEventListener('keydown', onKeydown)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', refreshShell)
+  window.removeEventListener('keydown', onKeydown)
+})
+
+watch(isDrawer, (drawer) => {
+  if (drawer) closeSidebar()
+})
+
+watch(() => route.fullPath, () => {
+  if (isDrawer.value) closeSidebar()
+})
 
 const links = computed(() => [
   { to: '/', icon: 'pi pi-home', label: t('nav.dashboard') },
@@ -53,16 +90,24 @@ function logout() {
 </script>
 
 <template>
-  <div class="shell">
-    <aside class="sidebar" :class="{ open }">
-      <div class="brand">
+  <div class="shell" :class="{ drawer: isDrawer }">
+    <div v-if="isDrawer && open" class="sidebar-backdrop" @click="closeSidebar" />
+    <aside class="sidebar" :class="{ open }" @click.stop>
+      <button v-if="isDrawer" type="button" class="brand brand-btn" @click="closeSidebar">
+        <img class="brand-mark" src="/logo-icon.jpg" :alt="t('app.name')" />
+        <div>
+          <h1>{{ t('app.name') }}</h1>
+          <p>{{ settings.current.companyName }}</p>
+        </div>
+      </button>
+      <div v-else class="brand">
         <img class="brand-mark" src="/logo-icon.jpg" :alt="t('app.name')" />
         <div>
           <h1>{{ t('app.name') }}</h1>
           <p>{{ settings.current.companyName }}</p>
         </div>
       </div>
-      <RouterLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link" @click="open = false">
+      <RouterLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link" @click="closeSidebar">
         <i :class="link.icon" />
         <span>{{ link.label }}</span>
         <Badge v-if="link.to === '/sync' && sync.pending" :value="sync.pending" severity="warning" />
@@ -70,14 +115,15 @@ function logout() {
     </aside>
     <div class="main">
       <header class="topbar">
-        <div style="display:flex;align-items:center;gap:8px">
-          <Button class="menu-btn" icon="pi pi-bars" text rounded @click="open = !open" />
-          <strong>{{ title }}</strong>
+        <div class="topbar-start">
+          <Button class="menu-btn" icon="pi pi-bars" :ripple="false" :aria-label="t('nav.menu')"
+            @click="toggleSidebar" />
+          <strong class="topbar-title">{{ title }}</strong>
         </div>
-        <div style="display:flex;align-items:center;gap:8px">
-          <LocaleSelect />
+        <div class="topbar-end">
+          <LocaleSelect :compact="shell === 'mobile'" />
           <NetworkBadge v-if="platformIsNative" />
-          <Button icon="pi pi-sign-out" text rounded :aria-label="t('auth.logout')" @click="logout" />
+          <Button icon="pi pi-sign-out" :ripple="false" :aria-label="t('auth.logout')" @click="logout" />
         </div>
       </header>
       <section class="content">

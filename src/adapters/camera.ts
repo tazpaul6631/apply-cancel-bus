@@ -86,26 +86,62 @@ export async function pickFromGallery(): Promise<CapturedMedia> {
   return toCaptured(path, 'image/jpeg')
 }
 
-export async function startVideoStream(video: HTMLVideoElement): Promise<MediaStream> {
-  if (!hasGetUserMedia()) throw new Error(trError('noCamera'))
-  const stream = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode: { ideal: 'environment' } },
-    audio: true,
-  })
+async function ensureCameraPermission(): Promise<void> {
+  if (!isNative()) return
+  try {
+    const perms = await Camera.requestPermissions({ permissions: ['camera'] })
+    if (perms.camera === 'denied') throw new Error(trError('cameraPermission'))
+  } catch (err) {
+    if (err instanceof Error && err.message === trError('cameraPermission')) throw err
+  }
+}
+
+async function attachStream(
+  video: HTMLVideoElement,
+  constraints: MediaStreamConstraints,
+): Promise<MediaStream> {
+  const stream = await navigator.mediaDevices.getUserMedia(constraints)
   video.srcObject = stream
   await video.play()
   return stream
+}
+
+export async function startVideoStream(video: HTMLVideoElement): Promise<MediaStream> {
+  if (!hasGetUserMedia()) throw new Error(trError('noCamera'))
+  await ensureCameraPermission()
+
+  const videoConstraints: MediaTrackConstraints = { facingMode: { ideal: 'environment' } }
+  try {
+    return await attachStream(video, { video: videoConstraints, audio: true })
+  } catch {
+    try {
+      return await attachStream(video, { video: videoConstraints, audio: false })
+    } catch {
+      try {
+        return await attachStream(video, { video: true, audio: true })
+      } catch {
+        try {
+          return await attachStream(video, { video: true, audio: false })
+        } catch {
+          throw new Error(trError('cameraPermission'))
+        }
+      }
+    }
+  }
+}
+
+function pickRecorderMime(): string | undefined {
+  const candidates = ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']
+  return candidates.find((type) => MediaRecorder.isTypeSupported(type))
 }
 
 export function createRecorder(stream: MediaStream): {
   recorder: MediaRecorder
   stop: () => Promise<Blob>
 } {
-  const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
-    ? 'video/webm;codecs=vp8,opus'
-    : 'video/webm'
+  const mime = pickRecorderMime()
   const chunks: Blob[] = []
-  const recorder = new MediaRecorder(stream, { mimeType: mime })
+  const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream)
   recorder.ondataavailable = (event) => {
     if (event.data.size) chunks.push(event.data)
   }
@@ -113,7 +149,7 @@ export function createRecorder(stream: MediaStream): {
 
   const stop = () =>
     new Promise<Blob>((resolve) => {
-      recorder.onstop = () => resolve(new Blob(chunks, { type: mime }))
+      recorder.onstop = () => resolve(new Blob(chunks, { type: mime || recorder.mimeType || 'video/webm' }))
       if (recorder.state !== 'inactive') recorder.stop()
     })
 

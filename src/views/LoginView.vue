@@ -90,7 +90,7 @@ const submit = handleSubmit(async (values) => {
 
         <div class="login-toolbar">
           <img class="app-footer-logo" src="/logo-company.png" :alt="t('app.name')" />
-          <LocaleSelect />
+          <LocaleSelect :compact="shell === 'mobile'" />
         </div>
       </div>
 

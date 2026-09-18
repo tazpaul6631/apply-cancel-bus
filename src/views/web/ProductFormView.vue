@@ -122,12 +122,12 @@ function fillWeight() {
     </div>
     <div>
       <label>{{ t('product.barcode') }}</label>
-      <div style="display:flex;gap:8px">
-        <InputText id="barcode" name="barcode" v-model="barcode" v-bind="barcodeAttrs" style="flex:1" />
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <InputText id="barcode" name="barcode" v-model="barcode" v-bind="barcodeAttrs" style="flex:1;min-width:8rem" />
         <Button type="button" icon="pi pi-qrcode" :label="t('product.scan')" @click="fillBarcode" />
       </div>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <div class="form-row">
       <div>
         <label>{{ t('product.price') }}</label>
         <InputNumber id="price" name="price" v-model="price" v-bind="priceAttrs" :min="0" style="width:100%" />
@@ -138,12 +138,12 @@ function fillWeight() {
         <InputNumber id="stock" name="stock" v-model="stock" v-bind="stockAttrs" :min="0" style="width:100%" />
       </div>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <div class="form-row">
       <div>
         <label>{{ t('product.weight') }}</label>
-        <div style="display:flex;gap:8px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
           <InputNumber id="weight" name="weight" v-model="weight" v-bind="weightAttrs" :min="0" :max-fraction-digits="3"
-            style="flex:1" />
+            style="flex:1;min-width:8rem" />
           <Button type="button" :label="t('product.fromScale')" @click="fillWeight" />
         </div>
       </div>

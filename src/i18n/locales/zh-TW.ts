@@ -18,6 +18,7 @@ const zhTW: MessageSchema = {
     tablet: '平板',
     mobile: '手機',
     web: '網頁',
+    menu: '選單',
   },
   shell: {
     shared: '與 web 共用元件、SQLite 與同步邏輯。',
@@ -223,6 +224,7 @@ const zhTW: MessageSchema = {
     productNotFound: '找不到產品',
     cameraFailed: '未從相機取得影像',
     noCamera: '此裝置不支援相機',
+    cameraPermission: '未授予相機權限。請到設定 → SRC VIP → 權限，開啟相機與麥克風。',
     noSerial: 'Web Serial 不可用。請使用 Chrome 桌面版或已授權 USB 的 Android。',
     usbNotConnected: '尚未連接 USB',
     noNfc: '此裝置 / 瀏覽器不支援 NFC',

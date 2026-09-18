@@ -10,6 +10,8 @@
   --sidebar: #12352b;
   --sidebar-2: #0d261f;
   --accent: #1f8a70;
+  --chrome: #cbe7d9;
+  --chrome-border: #d7e4de;
   font-family: var(--font);
   color: var(--ink);
   background: var(--bg);
@@ -17,6 +19,17 @@
 
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#app,
+button,
+input,
+textarea,
+select {
+  font-family: var(--font);
 }
 
 html,
@@ -35,6 +48,14 @@ body,
   margin: 0;
   height: 100%;
   max-height: 100dvh;
+  overflow: hidden;
+}
+
+html.is-native {
+  --safe-top: max(env(safe-area-inset-top, 0px), 24px);
+  --safe-right: max(env(safe-area-inset-right, 0px), 0px);
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+  --safe-left: max(env(safe-area-inset-left, 0px), 0px);
 }
 
 body {
@@ -78,6 +99,15 @@ body {
   background: rgb(232 218 218 / 32%);
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 12px;
+}
+
+.brand-btn {
+  width: 100%;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .brand-mark {
@@ -133,16 +163,36 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  padding: calc(14px + var(--safe-top)) calc(22px + var(--safe-right)) 14px 22px;
-  background: rgba(255, 255, 255, 0.82);
+  gap: 8px;
+  padding: calc(10px + var(--safe-top)) calc(16px + var(--safe-right)) 10px calc(16px + var(--safe-left));
+  background: var(--chrome);
   backdrop-filter: blur(10px);
-  border-bottom: 1px solid #d7e4de;
+  border-bottom: 1px solid var(--chrome-border);
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.topbar-start,
+.topbar-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.topbar-end {
   flex-shrink: 0;
 }
 
+.topbar-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
 .content {
-  padding: 22px calc(22px + var(--safe-right)) 22px 22px;
+  padding: 22px calc(22px + var(--safe-right)) 22px calc(22px + var(--safe-left));
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -168,6 +218,10 @@ body {
   align-items: flex-end;
   gap: 12px;
   margin-bottom: 16px;
+}
+
+.page-head>div {
+  min-width: 0;
 }
 
 .page-head h2 {
@@ -244,41 +298,136 @@ body {
   background: #111;
 }
 
-.menu-btn {
+.shell:not(.drawer) .menu-btn {
   display: none;
 }
 
-@media (max-width: 960px) {
-  .shell {
-    grid-template-columns: 1fr;
-  }
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(16, 35, 28, 0.45);
+  z-index: 19;
+}
 
-  .sidebar {
-    display: none;
-  }
+.shell.drawer {
+  grid-template-columns: 1fr;
+}
 
-  .sidebar.open {
-    display: flex;
-    position: fixed;
-    inset: 0 auto 0 0;
-    width: 260px;
-    z-index: 20;
-  }
+.shell.drawer .sidebar {
+  display: none;
+}
 
-  .menu-btn {
-    display: inline-flex;
-  }
+.shell.drawer .sidebar.open {
+  display: flex;
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(260px, 86vw);
+  z-index: 20;
+}
 
+.shell.drawer .menu-btn {
+  display: inline-flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.shell:not(.drawer) .topbar {
+  padding-left: 22px;
+}
+
+.shell:not(.drawer) .content {
+  padding-left: 22px;
+}
+
+.stat-span {
+  grid-column: 1 / -1;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 1023px) {
   .stat-grid {
     grid-template-columns: 1fr 1fr;
   }
 
   .content {
-    padding: 16px calc(16px + var(--safe-right)) 16px 16px;
+    padding: 14px calc(14px + var(--safe-right)) 14px calc(14px + var(--safe-left));
   }
 
   .weight-box .kg {
     font-size: 42px;
+  }
+
+  .page-head h2 {
+    font-size: 22px;
+  }
+}
+
+@media (max-width: 767px) {
+  .stat-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .page-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .page-head .p-button {
+    width: 100%;
+  }
+
+  .page-head h2 {
+    font-size: 20px;
+  }
+
+  .weight-box {
+    padding: 16px;
+  }
+
+  .weight-box .kg {
+    font-size: 36px;
+  }
+
+  .media-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .topbar-end .network-badge {
+    display: none;
+  }
+
+  .locale-select.compact {
+    min-width: 0;
+    width: 4.75rem;
+  }
+
+  .locale-select.compact .locale-option-label,
+  .locale-select.compact label {
+    display: none;
+  }
+
+  .app-footer {
+    min-height: 40px;
+    padding-top: 6px;
+    padding-bottom: calc(6px + var(--safe-bottom));
   }
 }
 
@@ -286,10 +435,11 @@ body {
   min-height: 100dvh;
   max-height: 100dvh;
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: 1fr;
   place-items: center;
   gap: 0;
-  padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right)) 0 calc(16px + var(--safe-left));
+  padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
+  overflow-y: auto;
 }
 
 .login-page .app-footer {
@@ -429,6 +579,21 @@ body {
   min-width: 11.5rem;
 }
 
+.locale-select.compact {
+  position: relative;
+  min-width: 0;
+  width: 4.75rem;
+}
+
+.locale-select.compact .p-select-overlay {
+  min-width: 0;
+  width: max-content;
+}
+
+.locale-select .p-select {
+  width: 100%;
+}
+
 .locale-option {
   display: inline-flex;
   align-items: center;
@@ -452,8 +617,8 @@ body {
   flex-shrink: 0;
   min-height: 48px;
   padding: 8px calc(16px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(16px + var(--safe-left));
-  background: #fff;
-  border-top: 1px solid #d7e4de;
+  background: var(--chrome);
+  border-top: 1px solid var(--chrome-border);
   z-index: 5;
 }
 
@@ -471,7 +636,7 @@ body {
   text-align: right;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 767px) {
   .app-footer-logo {
     height: 22px;
     max-width: 120px;
@@ -485,4 +650,9 @@ body {
 .p-error {
   font-size: 14px;
   color: #c0392b;
+}
+
+.p-button:focus,
+.p-button:focus-visible {
+  box-shadow: none;
 }

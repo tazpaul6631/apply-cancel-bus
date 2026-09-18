@@ -61,28 +61,30 @@ onMounted(load)
   <div class="panel">
     <InputText id="product-search" name="product-search" v-model="q" :placeholder="t('product.searchPlaceholder')"
       style="width:min(360px,100%);margin-bottom:12px" />
-    <DataTable :value="filtered()" paginator :rows="10" striped-rows row-hover>
-      <Column field="sku" :header="t('product.sku')" sortable />
-      <Column field="name" :header="t('product.name')" sortable />
-      <Column field="barcode" :header="t('product.barcode')" />
-      <Column :header="t('product.price')">
-        <template #body="{ data }">{{ formatMoney(data.price) }}</template>
-      </Column>
-      <Column field="stock" :header="t('product.stock')" />
-      <Column :header="t('product.sync')">
-        <template #body="{ data }">
-          <Tag :value="data.syncStatus" :severity="data.syncStatus === 'synced' ? 'success' : 'warning'" />
-        </template>
-      </Column>
-      <Column :header="t('product.updated')">
-        <template #body="{ data }">{{ formatDateTime(data.updatedAt) }}</template>
-      </Column>
-      <Column header="">
-        <template #body="{ data }">
-          <Button icon="pi pi-pencil" text rounded @click="router.push(`/products/${data.id}`)" />
-          <Button icon="pi pi-trash" text rounded severity="danger" @click="remove(data)" />
-        </template>
-      </Column>
-    </DataTable>
+    <div class="table-wrap">
+      <DataTable :value="filtered()" paginator :rows="10" striped-rows row-hover scrollable>
+        <Column field="sku" :header="t('product.sku')" sortable />
+        <Column field="name" :header="t('product.name')" sortable />
+        <Column field="barcode" :header="t('product.barcode')" />
+        <Column :header="t('product.price')">
+          <template #body="{ data }">{{ formatMoney(data.price) }}</template>
+        </Column>
+        <Column field="stock" :header="t('product.stock')" />
+        <Column :header="t('product.sync')">
+          <template #body="{ data }">
+            <Tag :value="data.syncStatus" :severity="data.syncStatus === 'synced' ? 'success' : 'warning'" />
+          </template>
+        </Column>
+        <Column :header="t('product.updated')">
+          <template #body="{ data }">{{ formatDateTime(data.updatedAt) }}</template>
+        </Column>
+        <Column header="">
+          <template #body="{ data }">
+            <Button icon="pi pi-pencil" text rounded @click="router.push(`/products/${data.id}`)" />
+            <Button icon="pi pi-trash" text rounded severity="danger" @click="remove(data)" />
+          </template>
+        </Column>
+      </DataTable>
+    </div>
   </div>
 </template>

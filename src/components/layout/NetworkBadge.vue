@@ -11,6 +11,7 @@ const { online, connectionType } = storeToRefs(network)
 
 <template>
   <Tag
+    class="network-badge"
     :severity="online ? 'success' : 'danger'"
     :value="`${online ? t('common.online') : t('common.offline')} · ${connectionType}`"
   />

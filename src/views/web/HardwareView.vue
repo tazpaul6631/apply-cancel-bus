@@ -95,14 +95,14 @@ onUnmounted(async () => {
       <h3>{{ t('hardware.nfc') }}</h3>
       <p>{{ t('hardware.status') }}: {{ nfc || t('hardware.notChecked') }}</p>
       <p>{{ t('hardware.tag') }}: {{ nfcValue || '—' }}</p>
-      <div style="display:flex;gap:8px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
         <Button :label="t('hardware.listenNfc')" @click="nfcOn" />
         <Button :label="t('common.stop')" severity="secondary" @click="stopNfcScan" />
       </div>
     </div>
-    <div class="panel" style="grid-column: span 2">
+    <div class="panel stat-span">
       <h3>{{ t('hardware.ble') }}</h3>
-      <div style="display:flex;gap:8px;margin-bottom:12px">
+      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
         <Button :label="scanning ? t('hardware.scanning') : t('hardware.scanBle')" icon="pi pi-search"
           @click="scanBle" />
         <Button :label="t('hardware.stopScan')" severity="secondary" @click="stopScan" />
@@ -110,16 +110,18 @@ onUnmounted(async () => {
       </div>
       <InputText id="ble-service-uuid" name="ble-service-uuid" :model-value="settings.current.bleServiceUuid" disabled
         :placeholder="t('hardware.uuidPlaceholder')" style="width:100%;margin-bottom:8px" />
-      <DataTable :value="devices">
-        <Column field="name" :header="t('hardware.name')" />
-        <Column field="deviceId" header="ID" />
-        <Column field="rssi" header="RSSI" />
-        <Column header="">
-          <template #body="{ data }">
-            <Button size="small" :label="t('common.connect')" @click="connect(data)" />
-          </template>
-        </Column>
-      </DataTable>
+      <div class="table-wrap">
+        <DataTable :value="devices" scrollable>
+          <Column field="name" :header="t('hardware.name')" />
+          <Column field="deviceId" header="ID" />
+          <Column field="rssi" header="RSSI" />
+          <Column header="">
+            <template #body="{ data }">
+              <Button size="small" :label="t('common.connect')" @click="connect(data)" />
+            </template>
+          </Column>
+        </DataTable>
+      </div>
       <p v-if="connectedId">{{ t('hardware.connected') }}: {{ connectedId }}</p>
     </div>
   </div>

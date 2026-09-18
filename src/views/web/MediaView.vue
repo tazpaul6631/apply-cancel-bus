@@ -66,28 +66,39 @@ function gallery() {
 async function startRec() {
   error.value = ''
   if (!videoEl.value) return
-  stream = await startVideoStream(videoEl.value)
-  const rec = createRecorder(stream)
-  stopRecorder = rec.stop
-  recording.value = true
+  try {
+    stream = await startVideoStream(videoEl.value)
+    const rec = createRecorder(stream)
+    stopRecorder = rec.stop
+    recording.value = true
+  } catch (err) {
+    stopStream(stream)
+    stream = null
+    error.value = err instanceof Error ? err.message : String(err)
+  }
 }
 
 async function stopRec() {
   if (!stopRecorder) return
-  const blob = await stopRecorder()
-  stopRecorder = null
-  recording.value = false
-  stopStream(stream)
-  stream = null
-  const captured = await saveVideoBlob(blob)
-  await addMedia({
-    kind: 'video',
-    path: captured.path,
-    mime: captured.mime,
-    size: captured.size,
-  })
-  toast.add({ severity: 'success', summary: t('media.savedVideo'), life: 2000 })
-  await reload()
+  try {
+    const blob = await stopRecorder()
+    const captured = await saveVideoBlob(blob)
+    await addMedia({
+      kind: 'video',
+      path: captured.path,
+      mime: captured.mime,
+      size: captured.size,
+    })
+    toast.add({ severity: 'success', summary: t('media.savedVideo'), life: 2000 })
+    await reload()
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : String(err)
+  } finally {
+    stopRecorder = null
+    recording.value = false
+    stopStream(stream)
+    stream = null
+  }
 }
 
 function remove(id: string) {

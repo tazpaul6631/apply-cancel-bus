@@ -16,6 +16,7 @@ const en = {
     tablet: 'Tablet',
     mobile: 'Mobile',
     web: 'Web',
+    menu: 'Menu',
   },
   shell: {
     shared: 'Uses the same components, SQLite, and sync logic as web.',
@@ -221,6 +222,7 @@ const en = {
     productNotFound: 'Product not found',
     cameraFailed: 'No image received from camera',
     noCamera: 'This device does not support the camera',
+    cameraPermission: 'Camera permission denied. Enable Camera and Microphone in app settings.',
     noSerial: 'Web Serial is unavailable. Use Chrome desktop or Android with USB permission.',
     usbNotConnected: 'USB is not connected',
     noNfc: 'This device / browser does not support NFC',

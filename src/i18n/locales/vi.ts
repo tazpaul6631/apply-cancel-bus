@@ -18,6 +18,7 @@ const vi: MessageSchema = {
     tablet: 'Máy tính bảng',
     mobile: 'Điện thoại',
     web: 'Web',
+    menu: 'Menu',
   },
   shell: {
     shared: 'Dùng chung component, SQLite và logic đồng bộ với web.',
@@ -223,6 +224,7 @@ const vi: MessageSchema = {
     productNotFound: 'Không tìm thấy sản phẩm',
     cameraFailed: 'Không nhận được ảnh từ camera',
     noCamera: 'Thiết bị không hỗ trợ camera',
+    cameraPermission: 'Chưa cấp quyền camera. Vào Cài đặt → SRC VIP → Quyền, bật Camera và Microphone.',
     noSerial: 'Web Serial không khả dụng. Dùng Chrome desktop hoặc bản Android đã cấp quyền USB.',
     usbNotConnected: 'Chưa kết nối USB',
     noNfc: 'Thiết bị / trình duyệt không hỗ trợ NFC',
