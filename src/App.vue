@@ -64,7 +64,7 @@ onUnmounted(() => {
 
 <template>
   <Toast />
-  <ConfirmDialog />
+  <ConfirmDialog :closable="false" />
   <div v-if="!ready" class="app-boot">
     <ProgressSpinner />
     <div>{{ t('app.booting') }}</div>

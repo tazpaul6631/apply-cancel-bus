@@ -62,7 +62,7 @@ watch(() => route.fullPath, () => {
 
 const links = computed(() => [
   { to: '/', icon: 'pi pi-home', label: t('nav.dashboard') },
-  { to: '/products', icon: 'pi pi-box', label: t('nav.products') },
+  { to: '/users', icon: 'pi pi-users', label: t('nav.users') },
   { to: '/scan', icon: 'pi pi-qrcode', label: t('nav.scan') },
   { to: '/scale', icon: 'pi pi-sliders-h', label: t('nav.scale') },
   { to: '/hardware', icon: 'pi pi-wifi', label: t('nav.hardware') },
@@ -81,9 +81,25 @@ function logout() {
     message: t('auth.confirmLogout'),
     acceptLabel: t('auth.logout'),
     rejectLabel: t('common.cancel'),
+    acceptIcon: 'pi pi-sign-out',
+    acceptClass: 'p-button-danger',
+    rejectClass: 'p-button-secondary',
+    acceptProps: {
+      raised: true,
+      ripple: false,
+      icon: 'pi pi-sign-out',
+    },
+    rejectProps: {
+      text: true,
+      raised: false,
+      ripple: false,
+    },
     accept: async () => {
       await auth.logout()
       await router.replace({ name: 'login' })
+    },
+    reject: async () => {
+      confirm.close()
     },
   })
 }
@@ -116,14 +132,14 @@ function logout() {
     <div class="main">
       <header class="topbar">
         <div class="topbar-start">
-          <Button class="menu-btn" icon="pi pi-bars" :ripple="false" :aria-label="t('nav.menu')"
+          <Button class="menu-btn" raised icon="pi pi-bars" :ripple="false" :aria-label="t('nav.menu')"
             @click="toggleSidebar" />
           <strong class="topbar-title">{{ title }}</strong>
         </div>
         <div class="topbar-end">
           <LocaleSelect :compact="shell === 'mobile'" />
           <NetworkBadge v-if="platformIsNative" />
-          <Button icon="pi pi-sign-out" :ripple="false" :aria-label="t('auth.logout')" @click="logout" />
+          <Button icon="pi pi-sign-out" raised :ripple="false" :aria-label="t('auth.logout')" @click="logout" />
         </div>
       </header>
       <section class="content">

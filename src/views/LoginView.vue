@@ -10,16 +10,17 @@ import FloatLabel from 'primevue/floatlabel'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import { createLoginSchema } from '@/schemas/login'
-import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
 import LocaleSelect from '@/components/layout/LocaleSelect.vue'
 import { detectDeviceShell, homePathForShell, type DeviceShell } from '@/adapters/platform'
+import { useAuthStore } from '@/stores/auth'
+import { readApiFailure } from '@/services/api/error'
 
 const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const auth = useAuthStore()
 const settings = useSettingsStore()
+const auth = useAuthStore()
 const submitting = ref(false)
 const credentialError = ref('')
 const shell = ref<DeviceShell>(detectDeviceShell())
@@ -42,11 +43,11 @@ const { defineField, handleSubmit, errors, validateField } = useForm({
     void locale.value
     return toTypedSchema(createLoginSchema())
   }),
-  initialValues: { username: '', password: '' },
+  initialValues: { email: '', password: '' },
   validateOnMount: false,
 })
 
-const [username, usernameAttrs] = defineField('username', { validateOnModelUpdate: true })
+const [email, emailAttrs] = defineField('email', { validateOnModelUpdate: true })
 const [password, passwordAttrs] = defineField('password', { validateOnModelUpdate: true })
 
 function clearCredentialError() {
@@ -57,16 +58,18 @@ const submit = handleSubmit(async (values) => {
   credentialError.value = ''
   submitting.value = true
   try {
-    const ok = await auth.login(values.username, values.password)
-    if (!ok) {
-      credentialError.value = t('auth.invalid')
+    const res = await auth.login(values.email, values.password)
+    if (res.success && auth.isLoggedIn) {
+      const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+      const target = redirect.startsWith('/') && !redirect.startsWith('/login')
+        ? redirect
+        : homePathForShell()
+      await router.replace(target)
       return
     }
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
-    const target = redirect.startsWith('/') && !redirect.startsWith('/login')
-      ? redirect
-      : homePathForShell()
-    await router.replace(target)
+    credentialError.value = res.message || t('auth.invalid')
+  } catch (err) {
+    credentialError.value = readApiFailure(err) || t('auth.invalid')
   } finally {
     submitting.value = false
   }
@@ -96,11 +99,11 @@ const submit = handleSubmit(async (values) => {
 
       <div class="login-card-field">
         <FloatLabel variant="on">
-          <InputText id="username" v-model="username" v-bind="usernameAttrs" :invalid="Boolean(errors.username)"
-            autocomplete="username" style="width:100%" @update:model-value="clearCredentialError" />
-          <label for="username">{{ t('auth.username') }}</label>
+          <InputText id="email" v-model="email" v-bind="emailAttrs" :invalid="Boolean(errors.email)"
+            autocomplete="email" style="width:100%" @update:model-value="clearCredentialError" />
+          <label for="email">{{ t('auth.email') }}</label>
         </FloatLabel>
-        <small class="p-error">{{ errors.username }}</small>
+        <small class="p-error">{{ errors.email }}</small>
       </div>
       <div class="login-card-field">
         <FloatLabel variant="on">

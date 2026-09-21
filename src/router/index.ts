@@ -17,9 +17,7 @@ const router = createRouter({
       component: AppLayout,
       children: [
         { path: '', name: 'dashboard', component: () => import('@/views/web/DashboardView.vue') },
-        { path: 'products', name: 'products', component: () => import('@/views/web/ProductsView.vue') },
-        { path: 'products/new', name: 'product-new', component: () => import('@/views/web/ProductFormView.vue') },
-        { path: 'products/:id', name: 'product-edit', component: () => import('@/views/web/ProductFormView.vue') },
+        { path: 'users', name: 'users', component: () => import('@/views/user/UsersView.vue') },
         { path: 'scan', name: 'scan', component: () => import('@/views/web/ScanView.vue') },
         { path: 'scale', name: 'scale', component: () => import('@/views/web/ScaleView.vue') },
         { path: 'hardware', name: 'hardware', component: () => import('@/views/web/HardwareView.vue') },

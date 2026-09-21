@@ -3,7 +3,7 @@ import type { Session } from '@/types'
 
 const SESSION_KEY = 'session'
 
-export const LOCAL_USERNAME = 'admin'
+export const LOCAL_EMAIL = 'admin'
 export const LOCAL_PASSWORD = 'admin'
 
 export async function loadSession(): Promise<Session | null> {
@@ -12,7 +12,7 @@ export async function loadSession(): Promise<Session | null> {
   if (!raw) return null
   try {
     const data = JSON.parse(raw) as Session
-    if (!data?.username) return null
+    if (!data?.email) return null
     return data
   } catch {
     return null
@@ -27,6 +27,6 @@ export async function clearSession(): Promise<void> {
   await run('DELETE FROM settings WHERE key = ?', [SESSION_KEY])
 }
 
-export function credentialsMatch(username: string, password: string): boolean {
-  return username.trim() === LOCAL_USERNAME && password === LOCAL_PASSWORD
+export function sessionMatch(email: string, password: string): boolean {
+  return email.trim() === LOCAL_EMAIL && password === LOCAL_PASSWORD
 }

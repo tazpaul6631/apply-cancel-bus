@@ -38,7 +38,7 @@ onMounted(async () => {
           platformName()
       }) }}</p>
     </div>
-    <Button :label="t('dashboard.addProduct')" icon="pi pi-plus" @click="router.push('/products/new')" />
+    <Button :label="t('dashboard.addUser')" icon="pi pi-plus" @click="router.push('/users')" />
   </div>
 
   <div class="stat-grid">

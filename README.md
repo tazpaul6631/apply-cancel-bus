@@ -31,14 +31,16 @@ Mở [http://localhost:5173](http://localhost:5173).
 | `npm run cap:sync` | Build web + `npx cap sync` |
 | `npm run cap:android` | Mở Android Studio |
 
-Biến môi trường (copy `.env.example` → `.env`):
+Vite chọn API URL theo mode — sửa đúng file env, không sửa từng API:
 
-```
-VITE_API_URL=http://localhost:3000/api
-VITE_APP_NAME=SRC VIP
-```
+| File | Lệnh | URL mặc định |
+|---|---|---|
+| `.env.development` | `npm run dev` | `http://localhost:3000/api` |
+| `.env.production` | `npm run build` | `http://10.0.111.127:7283` |
 
-API URL cũng sửa được trong **Cài đặt**.
+Override máy local (gitignored): copy `.env.example` → `.env.local`.
+
+`http.ts` lấy `settings.current.apiUrl` (default từ `VITE_API_URL`). URL cũng sửa được trong **Cài đặt** — giá trị đó lưu SQLite và ghi đè env cho đến khi đổi lại.
 
 ## Tính năng
 
@@ -90,6 +92,7 @@ Fallback key thiếu: `zh-TW` → `vi` → `en`. Mặc định UI: `vi`.
 Thư mục `android/` đã có. Không chạy lại `npx cap add android`.
 
 ```bash
+npm run build
 npm run cap:sync
 npm run cap:android
 ```

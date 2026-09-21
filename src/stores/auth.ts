@@ -1,32 +1,60 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { Session } from '@/types'
+import type { ApiResponse, ViewValidateUser } from '@/types/api'
+import { userLogout, userValidate } from '@/services/api/user'
 import {
   clearSession,
-  credentialsMatch,
   loadSession,
   saveSession,
 } from '@/services/repositories/session'
 
+function sessionFromUser(user: ViewValidateUser): Session | null {
+  const email = user.email?.trim()
+  if (!email) return null
+  return {
+    email,
+    loggedInAt: Date.now(),
+    userId: user.id,
+    name: user.name ?? undefined,
+    roleId: user.roleId,
+    roleName: user.roleName ?? undefined,
+    accessToken: user.accessToken ?? undefined,
+    refreshToken: user.refreshToken ?? undefined,
+  }
+}
+
 export const useAuthStore = defineStore('auth', () => {
   const session = ref<Session | null>(null)
   const loaded = ref(false)
-  const isLoggedIn = computed(() => Boolean(session.value?.username))
+  const isLoggedIn = computed(() => Boolean(session.value?.email))
 
   async function load() {
     session.value = await loadSession()
     loaded.value = true
   }
 
-  async function login(username: string, password: string) {
-    if (!credentialsMatch(username, password)) return false
-    const next: Session = { username: username.trim(), loggedInAt: Date.now() }
+  async function login(email: string, password: string): Promise<ApiResponse<ViewValidateUser>> {
+    const res = await userValidate({
+      email: email.trim(),
+      password,
+      loginAt: new Date().toISOString(),
+    })
+    if (!res.success || !res.data) return res
+    const next = sessionFromUser(res.data)
+    if (!next) return { ...res, success: false }
     await saveSession(next)
     session.value = next
-    return true
+    return res
   }
 
   async function logout() {
+    const userId = session.value?.userId
+    try {
+      if (userId) await userLogout(userId)
+    } catch {
+      // still clear the local session
+    }
     await clearSession()
     session.value = null
   }

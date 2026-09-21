@@ -60,8 +60,14 @@ export interface ScaleReading {
 }
 
 export interface Session {
-  username: string
+  email: string
   loggedInAt: number
+  userId?: string
+  name?: string
+  roleId?: string
+  roleName?: string
+  accessToken?: string
+  refreshToken?: string
 }
 
 export interface AppSettings {
