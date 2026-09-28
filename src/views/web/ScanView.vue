@@ -1,22 +1,24 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Button from 'primevue/button'
-import InputText from 'primevue/inputtext'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
-import Message from 'primevue/message'
-import Tag from 'primevue/tag'
+import { useToast } from 'primevue/usetoast'
+import Button from '@/components/ui/AppButton.vue'
+import InputText from '@/components/ui/AppInputText.vue'
+import FloatLabel from '@/components/ui/AppFloatLabel.vue'
+import DataTable from '@/components/ui/AppDataTable.vue'
+import Column from '@/components/ui/AppColumn.vue'
+import Message from '@/components/ui/AppMessage.vue'
+import Tag from '@/components/ui/AppTag.vue'
 import { useScan } from '@/composables/useScan'
 import { listScanLogs } from '@/services/repositories/scans'
 import { findProductByBarcode } from '@/services/repositories/products'
 import { formatDateTime } from '@/utils/format'
-import { canNativeScan } from '@/adapters/barcode'
-import { nfcStatus } from '@/adapters/nfc'
-import { detectDeviceShell, type DeviceShell } from '@/adapters/platform'
+import { nfcStatus, openNfcSettings } from '@/adapters/nfc'
+import { detectDeviceShell, isNative, type DeviceShell } from '@/adapters/platform'
 import type { Product, ScanLog } from '@/types'
 
 const { t } = useI18n()
+const toast = useToast()
 const {
   last,
   nfcOn,
@@ -37,6 +39,16 @@ const shell = ref<DeviceShell>(detectDeviceShell())
 const compact = computed(() => shell.value === 'mobile')
 const nfcLabel = computed(() => (nfcOn.value ? t('scan.nfcStop') : t('scan.nfcStart')))
 const liveLabel = computed(() => (live.value ? t('scan.liveStop') : t('scan.liveStart')))
+const paginatorTemplate = computed(() => {
+  if (shell.value === 'mobile') return 'PrevPageLink CurrentPageReport NextPageLink'
+  if (shell.value === 'tablet') return 'PrevPageLink PageLinks NextPageLink RowsPerPageDropdown'
+  return 'FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink RowsPerPageDropdown CurrentPageReport'
+})
+const pageReport = computed(() =>
+  shell.value === 'mobile'
+    ? '{first}-{last} / {totalRecords}'
+    : 'Showing {first} to {last} of {totalRecords} entries',
+)
 
 function refreshShell() {
   shell.value = detectDeviceShell()
@@ -88,10 +100,49 @@ async function saveManual() {
   await afterScan()
 }
 
+function nfcToast(summary: string) {
+  toast.add({ severity: 'warn', summary, life: 3000, closable: false })
+}
+
 async function toggleNfc() {
-  if (nfcOn.value) await stopNfc()
-  else await startNfc()
-  await reload()
+  if (nfcOn.value) {
+    await stopNfc()
+    nfc.value = await nfcStatus()
+    await reload()
+    return
+  }
+
+  let status: string
+  try {
+    status = await nfcStatus()
+  } catch {
+    nfcToast(t('errors.noNfc'))
+    return
+  }
+  nfc.value = status
+
+  if (status === 'NO_NFC') {
+    nfcToast(t('errors.noNfc'))
+    return
+  }
+
+  if (status === 'NFC_DISABLED') {
+    nfcToast(t('scan.nfcDisabled'))
+    try {
+      await openNfcSettings()
+    } catch {
+      // toast already shown
+    }
+    return
+  }
+
+  try {
+    await startNfc()
+    nfc.value = await nfcStatus()
+    await reload()
+  } catch (err) {
+    nfcToast(err instanceof Error ? err.message : t('errors.noNfc'))
+  }
 }
 </script>
 
@@ -99,15 +150,14 @@ async function toggleNfc() {
   <div class="page-fill">
     <div class="page-head">
       <div>
-        <h2>{{ t('scan.title') }}</h2>
-        <p>{{ t('scan.subtitle') }}</p>
+        <h2>{{ t('scan.subtitle') }}</h2>
       </div>
     </div>
 
     <div class="stat-grid" style="margin-bottom:16px">
       <div class="panel">
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-          <Button v-if="canNativeScan()" :label="compact ? undefined : t('scan.native')" icon="pi pi-camera"
+          <Button v-if="isNative()" :label="compact ? undefined : t('scan.native')" icon="pi pi-camera"
             :aria-label="t('scan.native')" @click="doNative" />
           <Button :label="compact ? undefined : nfcLabel" icon="pi pi-wifi" :aria-label="nfcLabel" @click="toggleNfc" />
           <Button :label="compact ? undefined : liveLabel" icon="pi pi-video" :aria-label="liveLabel"
@@ -125,8 +175,10 @@ async function toggleNfc() {
           <div v-else>{{ t('scan.unmatched') }}</div>
         </div>
         <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-          <InputText id="manual-input" name="manual-input" v-model="manual" :placeholder="t('scan.manualPlaceholder')"
-            style="flex:1;min-width:8rem" />
+          <FloatLabel style="flex:1;min-width:8rem">
+            <InputText id="manual-input" name="manual-input" v-model="manual" style="width:100%" />
+            <label for="manual-input">{{ t('scan.manualPlaceholder') }}</label>
+          </FloatLabel>
           <Button :label="t('common.save')" @click="saveManual" />
         </div>
       </div>
@@ -135,7 +187,8 @@ async function toggleNfc() {
     <div class="panel stat-span page-fill-panel">
       <h3>{{ t('scan.history') }}</h3>
       <div class="table-wrap table-wrap-fill">
-        <DataTable :value="logs" paginator :rows="8" scrollable scroll-height="flex">
+        <DataTable :value="logs" paginator :rows="8" :rows-per-page-options="[5, 10, 20]" scrollable
+          scroll-height="flex" :paginator-template="paginatorTemplate" :current-page-report-template="pageReport">
           <Column field="kind" :header="t('scan.kind')" />
           <Column field="value" :header="t('scan.value')" />
           <Column field="format" :header="t('scan.format')" />

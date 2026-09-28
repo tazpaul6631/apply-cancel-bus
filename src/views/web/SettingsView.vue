@@ -3,9 +3,10 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
-import InputText from 'primevue/inputtext'
-import InputNumber from 'primevue/inputnumber'
-import Button from 'primevue/button'
+import InputText from '@/components/ui/AppInputText.vue'
+import InputNumber from '@/components/ui/AppInputNumber.vue'
+import FloatLabel from '@/components/ui/AppFloatLabel.vue'
+import Button from '@/components/ui/AppButton.vue'
 import { useToast } from 'primevue/usetoast'
 import { createSettingsSchema } from '@/schemas/settings'
 import { useSettingsStore } from '@/stores/settings'
@@ -42,46 +43,61 @@ const submit = handleSubmit(async (values) => {
 <template>
   <div class="page-head">
     <div>
-      <h2>{{ t('settings.title') }}</h2>
-      <p>{{ t('settings.subtitle', {
+      <h2>{{ t('settings.subtitle', {
         platform: platformName(), store: isNative() ? t('settings.nativeStore') :
           t('settings.webStore')
-      }) }}</p>
+      }) }}</h2>
     </div>
   </div>
 
-  <form class="panel" style="max-width:640px;display:grid;gap:12px" @submit.prevent="submit">
+  <form class="panel" style="max-width:640px;display:grid;gap:15px" @submit.prevent="submit">
     <LocaleSelect />
     <div>
-      <label for="company-name">{{ t('settings.company') }}</label>
-      <InputText id="company-name" name="company-name" v-model="companyName" v-bind="companyNameAttrs"
-        style="width:100%" />
+      <FloatLabel>
+        <InputText id="company-name" name="company-name" v-model="companyName" v-bind="companyNameAttrs"
+          style="width:100%" />
+        <label for="company-name">{{ t('settings.company') }}</label>
+      </FloatLabel>
       <small class="p-error">{{ errors.companyName }}</small>
     </div>
     <div>
-      <label for="api-url">{{ t('settings.apiUrl') }}</label>
-      <InputText id="api-url" name="api-url" v-model="apiUrl" v-bind="apiUrlAttrs" style="width:100%" />
+      <FloatLabel>
+        <InputText id="api-url" name="api-url" v-model="apiUrl" v-bind="apiUrlAttrs" style="width:100%" />
+        <label for="api-url">{{ t('settings.apiUrl') }}</label>
+      </FloatLabel>
       <small class="p-error">{{ errors.apiUrl }}</small>
     </div>
     <div>
-      <label for="scale-baud-rate">{{ t('settings.baud') }}</label>
-      <InputNumber input-id="scale-baud-rate" name="scale-baud-rate" v-model="scaleBaudRate" v-bind="baudAttrs"
-        :min="1200" :max="115200" style="width:100%" />
+      <FloatLabel>
+        <InputNumber input-id="scale-baud-rate" name="scale-baud-rate" v-model="scaleBaudRate" v-bind="baudAttrs"
+          :min="1200" :max="115200" style="width:100%" />
+        <label for="scale-baud-rate">{{ t('settings.baud') }}</label>
+      </FloatLabel>
+      <small class="p-error">{{ errors.scaleBaudRate }}</small>
     </div>
     <div>
-      <label for="ble-service-uuid">{{ t('settings.bleService') }}</label>
-      <InputText id="ble-service-uuid" name="ble-service-uuid" v-model="bleServiceUuid" v-bind="svcAttrs"
-        style="width:100%" />
+      <FloatLabel>
+        <InputText id="ble-service-uuid" name="ble-service-uuid" v-model="bleServiceUuid" v-bind="svcAttrs"
+          style="width:100%" />
+        <label for="ble-service-uuid">{{ t('settings.bleService') }}</label>
+      </FloatLabel>
+      <small class="p-error">{{ errors.bleServiceUuid }}</small>
     </div>
     <div>
-      <label for="ble-char-uuid">{{ t('settings.bleChar') }}</label>
-      <InputText id="ble-char-uuid" name="ble-char-uuid" v-model="bleCharacteristicUuid" v-bind="charAttrs"
-        style="width:100%" />
+      <FloatLabel>
+        <InputText id="ble-char-uuid" name="ble-char-uuid" v-model="bleCharacteristicUuid" v-bind="charAttrs"
+          style="width:100%" />
+        <label for="ble-char-uuid">{{ t('settings.bleChar') }}</label>
+      </FloatLabel>
+      <small class="p-error">{{ errors.bleCharacteristicUuid }}</small>
     </div>
     <div>
-      <label for="auto-backup-minutes">{{ t('settings.autoBackup') }}</label>
-      <InputNumber input-id="auto-backup-minutes" name="auto-backup-minutes" v-model="autoBackupMinutes"
-        v-bind="backupAttrs" :min="0" :max="180" style="width:100%" />
+      <FloatLabel>
+        <InputNumber input-id="auto-backup-minutes" name="auto-backup-minutes" v-model="autoBackupMinutes"
+          v-bind="backupAttrs" :min="0" :max="180" style="width:100%" />
+        <label for="auto-backup-minutes">{{ t('settings.autoBackup') }}</label>
+      </FloatLabel>
+      <small class="p-error">{{ errors.autoBackupMinutes }}</small>
     </div>
     <Button type="submit" :label="t('common.save')" icon="pi pi-save" />
   </form>

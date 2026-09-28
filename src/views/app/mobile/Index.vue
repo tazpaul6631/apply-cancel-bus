@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import NetworkBadge from '@/components/layout/NetworkBadge.vue'
 import { platformName } from '@/adapters/platform'
 import { useSettingsStore } from '@/stores/settings'
 
@@ -11,10 +10,8 @@ const settings = useSettingsStore()
 <template>
   <div class="page-head">
     <div>
-      <h2>{{ t('nav.mobile') }}</h2>
-      <p>{{ settings.current.companyName }} · {{ platformName() }}</p>
+      <h2>{{ settings.current.companyName }} · {{ platformName() }}</h2>
     </div>
-    <NetworkBadge />
   </div>
   <div class="panel">
     <p>{{ t('shell.shared') }}</p>

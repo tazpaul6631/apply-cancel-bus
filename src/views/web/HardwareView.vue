@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Button from 'primevue/button'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
-import InputText from 'primevue/inputtext'
-import Message from 'primevue/message'
+import Button from '@/components/ui/AppButton.vue'
+import DataTable from '@/components/ui/AppDataTable.vue'
+import Column from '@/components/ui/AppColumn.vue'
+import InputText from '@/components/ui/AppInputText.vue'
+import Message from '@/components/ui/AppMessage.vue'
 import type { BleDevice } from '@capacitor-community/bluetooth-le'
 import { initBluetooth, startBleScan, stopBleScan, connectBle, disconnectBle } from '@/adapters/bluetooth'
 import { requestUsbPort, disconnectUsb, canUseUsbSerial } from '@/adapters/usb'
@@ -77,8 +77,7 @@ onUnmounted(async () => {
 <template>
   <div class="page-head">
     <div>
-      <h2>{{ t('hardware.title') }}</h2>
-      <p>{{ t('hardware.subtitle') }}</p>
+      <h2>{{ t('hardware.subtitle') }}</h2>
     </div>
   </div>
 

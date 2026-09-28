@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import Button from 'primevue/button'
+import Button from '@/components/ui/AppButton.vue'
 import { formatDateTime } from '@/utils/format'
 import { countProducts, countPendingProducts } from '@/services/repositories/products'
 import { countScans } from '@/services/repositories/scans'
@@ -15,29 +16,38 @@ const { t } = useI18n()
 const router = useRouter()
 const sync = useSyncStore()
 const network = useNetworkStore()
+const { fromApiRunning } = storeToRefs(sync)
 const products = ref(0)
 const pending = ref(0)
 const scans = ref(0)
 const media = ref(0)
 
-onMounted(async () => {
+async function refreshCounts() {
   products.value = await countProducts()
   pending.value = await countPendingProducts()
   scans.value = await countScans()
   media.value = await countMedia()
   await sync.refresh()
+}
+
+watch(fromApiRunning, async (running, wasRunning) => {
+  if (wasRunning && !running) await refreshCounts()
 })
+
+onMounted(refreshCounts)
 </script>
 
 <template>
   <div class="page-head">
     <div>
-      <h2>{{ t('dashboard.title') }}</h2>
-      <p>{{ t('dashboard.subtitle', {
+      <h2>{{ t('dashboard.subtitle', {
         store: isNative() ? t('dashboard.native') : t('dashboard.webOpfs'), platform:
           platformName()
-      }) }}</p>
+      }) }}</h2>
+      <p></p>
     </div>
+    <Button :label="t('dashboard.syncFromApi')" icon="pi pi-download" :loading="fromApiRunning"
+      :disabled="!network.online || fromApiRunning" @click="sync.runFromApi" />
     <Button :label="t('dashboard.addUser')" icon="pi pi-plus" @click="router.push('/users')" />
   </div>
 

@@ -21,7 +21,7 @@ export function useScan() {
     try {
       await remember(await scanOnce())
     } catch (err) {
-      error.value = err instanceof Error ? err.message : String(err)
+      // error.value = err instanceof Error ? err.message : String(err)
     } finally {
       scanning.value = false
     }

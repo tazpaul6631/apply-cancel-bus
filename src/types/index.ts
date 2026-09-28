@@ -63,6 +63,7 @@ export interface Session {
   email: string
   loggedInAt: number
   userId?: string
+  code?: string
   name?: string
   roleId?: string
   roleName?: string

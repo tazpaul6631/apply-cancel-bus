@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import { useToast } from 'primevue/usetoast'
 import { useRouter, useRoute } from 'vue-router'
 import ProgressSpinner from 'primevue/progressspinner'
-import Message from 'primevue/message'
+import Message from '@/components/ui/AppMessage.vue'
 import Toast from 'primevue/toast'
 import ConfirmDialog from 'primevue/confirmdialog'
+import Dialog from 'primevue/dialog'
 import { initDatabase } from '@/storage/database'
 import { useNetworkStore } from '@/stores/network'
 import { useSettingsStore } from '@/stores/settings'
@@ -20,9 +22,39 @@ const { t } = useI18n()
 const toast = useToast()
 const router = useRouter()
 const route = useRoute()
+const auth = useAuthStore()
+const { unauthorized, countdown } = storeToRefs(auth)
 const ready = ref(false)
 const error = ref('')
 let backupTimer: ReturnType<typeof setInterval> | null = null
+let redirectTimer: ReturnType<typeof setInterval> | null = null
+
+function stopRedirectTimer() {
+  if (!redirectTimer) return
+  clearInterval(redirectTimer)
+  redirectTimer = null
+}
+
+watch(unauthorized, (open) => {
+  if (open) useSyncStore().stopFromApi()
+  stopRedirectTimer()
+  if (!open) return
+  countdown.value = 3
+  redirectTimer = setInterval(() => {
+    if (countdown.value <= 1) {
+      stopRedirectTimer()
+      const redirect = route.path === '/login' ? '' : route.fullPath
+      void auth.expireSession().then(() =>
+        router.replace({
+          name: 'login',
+          query: redirect ? { redirect } : {},
+        }),
+      )
+      return
+    }
+    countdown.value -= 1
+  }, 1000)
+})
 
 onMounted(async () => {
   try {
@@ -32,7 +64,6 @@ onMounted(async () => {
     await settings.load()
     applyLocale(normalizeLocale(settings.current.locale))
     await useSyncStore().refresh()
-    const auth = useAuthStore()
     await auth.load()
     if (!auth.isLoggedIn && route.path !== '/login') {
       await router.replace({ name: 'login', query: { redirect: route.fullPath } })
@@ -59,12 +90,19 @@ onMounted(async () => {
 
 onUnmounted(() => {
   if (backupTimer) clearInterval(backupTimer)
+  stopRedirectTimer()
 })
 </script>
 
 <template>
-  <Toast />
-  <ConfirmDialog :closable="false" />
+  <Toast :breakpoints="{ '767px': { width: '100%', right: '0', left: '0' } }"
+    :pt="{ closeButton: { style: { display: 'none' } } }" />
+  <ConfirmDialog :closable="false" dismissable-mask />
+  <Dialog :visible="unauthorized" modal :closable="false" :dismissable-mask="false" :close-on-escape="false"
+    :header="t('auth.sessionExpiredTitle')" :style="{ width: 'min(420px, 96vw)' }">
+    <p>{{ t('auth.sessionExpired') }}</p>
+    <p>{{ t('auth.redirectIn', { seconds: countdown }) }}</p>
+  </Dialog>
   <div v-if="!ready" class="app-boot">
     <ProgressSpinner />
     <div>{{ t('app.booting') }}</div>

@@ -3,12 +3,13 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
-import InputText from 'primevue/inputtext'
-import Password from 'primevue/password'
-import Select from 'primevue/select'
+import InputText from '@/components/ui/AppInputText.vue'
+import FloatLabel from '@/components/ui/AppFloatLabel.vue'
+import Password from '@/components/ui/AppPassword.vue'
+import Select from '@/components/ui/AppSelect.vue'
 import ToggleSwitch from 'primevue/toggleswitch'
-import Button from 'primevue/button'
-import Message from 'primevue/message'
+import Button from '@/components/ui/AppButton.vue'
+import Message from '@/components/ui/AppMessage.vue'
 import { createUserSchema } from '@/schemas/user'
 import { queryUserGetOne, updateUser, userCreate } from '@/services/api/user'
 import { queryRoleResult } from '@/services/api/role'
@@ -152,48 +153,57 @@ const submit = handleSubmit(async (values) => {
 <template>
   <form class="user-form" @submit.prevent="submit">
     <div>
-      <label for="user-code">{{ t('user.code') }}</label>
-      <InputText id="user-code" name="code" v-model="code" :invalid="Boolean(errors.code)" v-bind="codeAttrs"
-        :disabled="loading" style="width:100%" />
+      <FloatLabel>
+        <InputText id="user-code" name="code" v-model="code" :invalid="Boolean(errors.code)" v-bind="codeAttrs"
+          :disabled="loading" style="width:100%" />
+        <label for="user-code">{{ t('user.code') }}</label>
+      </FloatLabel>
       <small class="p-error">{{ errors.code }}</small>
     </div>
     <div>
-      <label for="user-email">{{ t('user.email') }}</label>
-      <InputText id="user-email" name="email" v-model="email" :invalid="Boolean(errors.email)" v-bind="emailAttrs"
-        :disabled="loading" style="width:100%" />
+      <FloatLabel>
+        <InputText id="user-email" name="email" v-model="email" :invalid="Boolean(errors.email)" v-bind="emailAttrs"
+          :disabled="loading" style="width:100%" />
+        <label for="user-email">{{ t('user.email') }}</label>
+      </FloatLabel>
       <small class="p-error">{{ errors.email }}</small>
     </div>
     <div>
-      <label for="user-name">{{ t('user.name') }}</label>
-      <InputText id="user-name" name="name" v-model="name" :invalid="Boolean(errors.name)" v-bind="nameAttrs"
-        :disabled="loading" style="width:100%" />
+      <FloatLabel>
+        <InputText id="user-name" name="name" v-model="name" :invalid="Boolean(errors.name)" v-bind="nameAttrs"
+          :disabled="loading" style="width:100%" />
+        <label for="user-name">{{ t('user.name') }}</label>
+      </FloatLabel>
       <small class="p-error">{{ errors.name }}</small>
     </div>
     <div>
-      <label for="user-role">{{ t('user.role') }}</label>
-      <Select input-id="user-role" name="roleId" v-model="roleId" :invalid="Boolean(errors.roleId)" v-bind="roleIdAttrs"
-        :options="roleOptions" option-label="label" option-value="id" :placeholder="t('user.rolePlaceholder')"
-        :disabled="loading" style="width:100%" />
+      <FloatLabel>
+        <Select input-id="user-role" name="roleId" v-model="roleId" :invalid="Boolean(errors.roleId)"
+          v-bind="roleIdAttrs" :options="roleOptions" option-label="label" option-value="id" :disabled="loading"
+          style="width:100%" />
+        <label for="user-role">{{ t('user.role') }}</label>
+      </FloatLabel>
       <small class="p-error">{{ errors.roleId }}</small>
     </div>
     <div v-if="!editing">
-      <label for="user-password">{{ t('user.password') }}</label>
-      <Password input-id="user-password" v-model="password" :invalid="Boolean(errors.password)" v-bind="passwordAttrs"
-        :feedback="false" toggle-mask autocomplete="new-password" :disabled="loading" :input-style="{ width: '100%' }"
-        style="width:100%" />
+      <FloatLabel>
+        <Password input-id="user-password" v-model="password" :invalid="Boolean(errors.password)" v-bind="passwordAttrs"
+          autocomplete="new-password" :disabled="loading" :input-style="{ width: '100%' }" style="width:100%" />
+        <label for="user-password">{{ t('user.password') }}</label>
+      </FloatLabel>
       <small class="p-error">{{ errors.password }}</small>
     </div>
     <div class="user-form-active">
       <ToggleSwitch input-id="user-active" v-model="isActive" :invalid="Boolean(errors.isActive)" v-bind="isActiveAttrs"
         :disabled="loading" />
       <label for="user-active">{{ t('user.active') }}</label>
+      <small class="p-error">{{ errors.isActive }}</small>
     </div>
     <Message v-if="formError" severity="error">{{ formError }}</Message>
     <div class="user-form-actions">
-      <Button type="button" :ripple="false" :label="t('common.cancel')" text :disabled="saving"
+      <Button type="button" :label="t('common.cancel')" :raised="false" text :disabled="saving"
         @click="emit('cancel')" />
-      <Button type="submit" raised :ripple="false" :loading="saving" :disabled="loading" :label="t('common.save')"
-        icon="pi pi-save" />
+      <Button type="submit" :loading="saving" :disabled="loading" :label="t('common.save')" icon="pi pi-save" />
     </div>
   </form>
 </template>

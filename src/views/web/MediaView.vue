@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Button from 'primevue/button'
-import Message from 'primevue/message'
+import Button from '@/components/ui/AppButton.vue'
+import Message from '@/components/ui/AppMessage.vue'
 import { useToast } from 'primevue/usetoast'
 import { capturePhoto, pickFromGallery, startVideoStream, createRecorder, saveVideoBlob, stopStream } from '@/adapters/camera'
 import { addMedia, deleteMedia, listMedia } from '@/services/repositories/media'
@@ -111,8 +111,7 @@ function remove(id: string) {
 <template>
   <div class="page-head">
     <div>
-      <h2>{{ t('media.title') }}</h2>
-      <p>{{ t('media.subtitle') }}</p>
+      <h2>{{ t('media.subtitle') }}</h2>
     </div>
   </div>
 

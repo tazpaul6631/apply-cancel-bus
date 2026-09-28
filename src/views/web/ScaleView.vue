@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Button from 'primevue/button'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
-import Tag from 'primevue/tag'
-import Message from 'primevue/message'
+import Button from '@/components/ui/AppButton.vue'
+import DataTable from '@/components/ui/AppDataTable.vue'
+import Column from '@/components/ui/AppColumn.vue'
+import Tag from '@/components/ui/AppTag.vue'
+import Message from '@/components/ui/AppMessage.vue'
 import { storeToRefs } from 'pinia'
 import { useScale } from '@/composables/useScale'
 import { useHardwareStore } from '@/stores/hardware'
@@ -41,8 +41,7 @@ async function wrap(fn: () => Promise<unknown>) {
 <template>
   <div class="page-head">
     <div>
-      <h2>{{ t('scale.title') }}</h2>
-      <p>{{ t('scale.subtitle') }}</p>
+      <h2>{{ t('scale.subtitle') }}</h2>
     </div>
   </div>
 

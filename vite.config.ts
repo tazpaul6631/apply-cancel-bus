@@ -26,6 +26,7 @@ export default defineConfig({
   },
   optimizeDeps: {
     include: ['sql.js/dist/sql-wasm.js'],
+    exclude: ['@capacitor-mlkit/barcode-scanning'],
   },
   server: {
     port: 5173,

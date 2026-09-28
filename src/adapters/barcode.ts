@@ -1,20 +1,86 @@
-import { CapacitorBarcodeScanner, CapacitorBarcodeScannerTypeHint } from '@capacitor/barcode-scanner'
+import { Capacitor } from '@capacitor/core'
 import { Html5Qrcode } from 'html5-qrcode'
 import { isNative } from '@/adapters/platform'
 import type { ScanResult } from '@/types'
-import { i18n, trError } from '@/i18n'
+import { trError } from '@/i18n'
 
 let html5: Html5Qrcode | null = null
 
-export async function scanBarcodeNative(): Promise<ScanResult> {
-  const result = await CapacitorBarcodeScanner.scanBarcode({
-    hint: CapacitorBarcodeScannerTypeHint.ALL,
-    scanInstructions: String(i18n.global.t('scan.cameraHint')),
+type MlKit = typeof import('@capacitor-mlkit/barcode-scanning')
+
+function loadMlKit(): Promise<MlKit> {
+  return import('@capacitor-mlkit/barcode-scanning')
+}
+
+async function ensureGoogleScannerModule({
+  BarcodeScanner,
+  GoogleBarcodeScannerModuleInstallState,
+}: MlKit) {
+  if (Capacitor.getPlatform() !== 'android') return
+  const { available } = await BarcodeScanner.isGoogleBarcodeScannerModuleAvailable()
+  if (available) return
+
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      void BarcodeScanner.removeAllListeners()
+      reject(new Error(trError('scanEmpty')))
+    }, 60_000)
+
+    void BarcodeScanner.addListener('googleBarcodeScannerModuleInstallProgress', (event) => {
+      if (event.state === GoogleBarcodeScannerModuleInstallState.COMPLETED) {
+        clearTimeout(timer)
+        void BarcodeScanner.removeAllListeners().then(() => resolve())
+      }
+      if (
+        event.state === GoogleBarcodeScannerModuleInstallState.FAILED
+        || event.state === GoogleBarcodeScannerModuleInstallState.CANCELED
+      ) {
+        clearTimeout(timer)
+        void BarcodeScanner.removeAllListeners().then(() => reject(new Error(trError('scanEmpty'))))
+      }
+    })
+      .then(() => BarcodeScanner.installGoogleBarcodeScannerModule())
+      .catch((err) => {
+        clearTimeout(timer)
+        reject(err)
+      })
   })
-  const value = result.ScanResult?.trim()
+}
+
+export async function scanBarcodeNative(): Promise<ScanResult> {
+  const ml = await loadMlKit()
+  const { BarcodeScanner, BarcodeFormat } = ml
+
+  if (Capacitor.getPlatform() !== 'android') {
+    const { camera } = await BarcodeScanner.requestPermissions()
+    if (camera !== 'granted' && camera !== 'limited') {
+      throw new Error(trError('cameraPermission'))
+    }
+  } else {
+    await ensureGoogleScannerModule(ml)
+  }
+
+  const { barcodes } = await BarcodeScanner.scan({
+    formats: [
+      BarcodeFormat.QrCode,
+      BarcodeFormat.Code128,
+      BarcodeFormat.Code39,
+      BarcodeFormat.Code93,
+      BarcodeFormat.Ean13,
+      BarcodeFormat.Ean8,
+      BarcodeFormat.UpcA,
+      BarcodeFormat.UpcE,
+      BarcodeFormat.DataMatrix,
+      BarcodeFormat.Aztec,
+    ],
+    autoZoom: true,
+  })
+  const first = barcodes[0]
+  const value = first?.rawValue?.trim()
   if (!value) throw new Error(trError('scanEmpty'))
-  const kind = String(result.format).toLowerCase().includes('qr') ? 'qr' : 'barcode'
-  return { value, format: String(result.format), kind }
+  const format = String(first.format ?? '')
+  const kind = format.toLowerCase().includes('qr') ? 'qr' : 'barcode'
+  return { value, format, kind }
 }
 
 export async function scanOnce(): Promise<ScanResult> {

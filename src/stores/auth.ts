@@ -16,6 +16,7 @@ function sessionFromUser(user: ViewValidateUser): Session | null {
     email,
     loggedInAt: Date.now(),
     userId: user.id,
+    code: user.code ?? undefined,
     name: user.name ?? undefined,
     roleId: user.roleId,
     roleName: user.roleName ?? undefined,
@@ -27,6 +28,8 @@ function sessionFromUser(user: ViewValidateUser): Session | null {
 export const useAuthStore = defineStore('auth', () => {
   const session = ref<Session | null>(null)
   const loaded = ref(false)
+  const unauthorized = ref(false)
+  const countdown = ref(3)
   const isLoggedIn = computed(() => Boolean(session.value?.email))
 
   async function load() {
@@ -45,7 +48,22 @@ export const useAuthStore = defineStore('auth', () => {
     if (!next) return { ...res, success: false }
     await saveSession(next)
     session.value = next
+    unauthorized.value = false
+    countdown.value = 3
     return res
+  }
+
+  function beginUnauthorized() {
+    if (unauthorized.value || !session.value) return
+    unauthorized.value = true
+    countdown.value = 3
+  }
+
+  async function expireSession() {
+    await clearSession()
+    session.value = null
+    unauthorized.value = false
+    countdown.value = 3
   }
 
   async function logout() {
@@ -55,9 +73,19 @@ export const useAuthStore = defineStore('auth', () => {
     } catch {
       // still clear the local session
     }
-    await clearSession()
-    session.value = null
+    await expireSession()
   }
 
-  return { session, loaded, isLoggedIn, load, login, logout }
+  return {
+    session,
+    loaded,
+    unauthorized,
+    countdown,
+    isLoggedIn,
+    load,
+    login,
+    logout,
+    beginUnauthorized,
+    expireSession,
+  }
 })

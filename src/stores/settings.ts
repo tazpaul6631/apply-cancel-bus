@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { AppSettings } from '@/types'
-import { defaultSettings, loadSettings, saveSettings } from '@/services/repositories/settings'
+import { defaultSettings, loadSettings, resolveApiUrl, saveSettings } from '@/services/repositories/settings'
 
 export const useSettingsStore = defineStore('settings', () => {
   const current = ref<AppSettings>({ ...defaultSettings })
@@ -13,8 +13,10 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   async function update(patch: Partial<AppSettings>) {
-    current.value = { ...current.value, ...patch }
-    await saveSettings(current.value)
+    const next = { ...patch }
+    if (next.apiUrl !== undefined) next.apiUrl = resolveApiUrl(next.apiUrl)
+    current.value = { ...current.value, ...next }
+    await saveSettings(next)
   }
 
   return { current, loaded, load, update }

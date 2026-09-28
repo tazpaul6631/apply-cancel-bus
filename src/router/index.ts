@@ -16,8 +16,8 @@ const router = createRouter({
       path: '/',
       component: AppLayout,
       children: [
-        { path: '', name: 'dashboard', component: () => import('@/views/web/DashboardView.vue') },
-        { path: 'users', name: 'users', component: () => import('@/views/user/UsersView.vue') },
+        { path: '', name: 'dashboard', component: () => import('@/views/web/dashboard/DashboardView.vue') },
+        { path: 'users', name: 'users', component: () => import('@/views/web/user/UsersView.vue') },
         { path: 'scan', name: 'scan', component: () => import('@/views/web/ScanView.vue') },
         { path: 'scale', name: 'scale', component: () => import('@/views/web/ScaleView.vue') },
         { path: 'hardware', name: 'hardware', component: () => import('@/views/web/HardwareView.vue') },
@@ -35,6 +35,9 @@ const router = createRouter({
 router.beforeEach((to) => {
   const auth = useAuthStore()
   if (!auth.loaded) return true
+  if (auth.unauthorized) {
+    return to.name !== 'login'
+  }
   if (to.meta.public) {
     if (auth.isLoggedIn && to.name === 'login') return homePathForShell()
     return true

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Button from 'primevue/button'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
-import Message from 'primevue/message'
+import Button from '@/components/ui/AppButton.vue'
+import DataTable from '@/components/ui/AppDataTable.vue'
+import Column from '@/components/ui/AppColumn.vue'
+import Message from '@/components/ui/AppMessage.vue'
 import { useToast } from 'primevue/usetoast'
 import { useSyncStore } from '@/stores/sync'
 import { useNetworkStore } from '@/stores/network'
@@ -84,8 +84,7 @@ async function wipeOutbox() {
 <template>
   <div class="page-head">
     <div>
-      <h2>{{ t('sync.title') }}</h2>
-      <p>{{ t('sync.subtitle') }}</p>
+      <h2>{{ t('sync.subtitle') }}</h2>
     </div>
   </div>
 

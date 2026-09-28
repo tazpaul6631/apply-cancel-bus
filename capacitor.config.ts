@@ -5,7 +5,9 @@ const config: CapacitorConfig = {
   appName: 'SRC VIP',
   webDir: 'dist',
   server: {
-    androidScheme: 'https',
+    // HTTP page so the WebView can call an HTTP API (https://localhost + http://API = mixed content).
+    androidScheme: 'http',
+    cleartext: true,
   },
   plugins: {
     SplashScreen: {
