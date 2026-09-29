@@ -19,7 +19,7 @@ const sync = useSyncStore()
 const { fromApiRunning, fromApiBatch, fromApiTotal } = storeToRefs(sync)
 const settings = useSettingsStore()
 const open = ref(false)
-const collapsed = ref(true)
+const collapsed = ref(false)
 const hoverOpen = ref(false)
 const shell = ref<DeviceShell>(detectDeviceShell())
 const platformIsNative = computed(isNative)
@@ -107,20 +107,34 @@ watch(() => route.fullPath, () => {
   closeSidebar()
 })
 
-const links = computed(() => [
-  { to: '/', icon: 'pi pi-home', label: t('nav.dashboard') },
-  { to: '/users', icon: 'pi pi-users', label: t('nav.users') },
-  { to: '/scan', icon: 'pi pi-qrcode', label: t('nav.scan') },
-  { to: '/scale', icon: 'pi pi-sliders-h', label: t('nav.scale') },
-  { to: '/hardware', icon: 'pi pi-wifi', label: t('nav.hardware') },
-  { to: '/media', icon: 'pi pi-camera', label: t('nav.media') },
-  { to: '/sync', icon: 'pi pi-sync', label: t('nav.sync') },
-  { to: '/settings', icon: 'pi pi-cog', label: t('nav.settings') },
-  { to: '/app/tablet', icon: 'pi pi-tablet', label: t('nav.tablet') },
-  { to: '/app/mobile', icon: 'pi pi-mobile', label: t('nav.mobile') },
+const navGroups = computed(() => [
+  {
+    key: 'web',
+    label: t('nav.web'),
+    items: [
+      { to: '/', icon: 'pi pi-home', label: t('nav.dashboard') },
+      { to: '/users', icon: 'pi pi-users', label: t('nav.users') },
+      { to: '/scan', icon: 'pi pi-qrcode', label: t('nav.scan') },
+      { to: '/scale', icon: 'pi pi-sliders-h', label: t('nav.scale') },
+      { to: '/hardware', icon: 'pi pi-wifi', label: t('nav.hardware') },
+      { to: '/media', icon: 'pi pi-camera', label: t('nav.media') },
+      { to: '/sync', icon: 'pi pi-sync', label: t('nav.sync') },
+      { to: '/settings', icon: 'pi pi-cog', label: t('nav.settings') },
+    ],
+  },
+  {
+    key: 'app',
+    label: t('nav.app'),
+    items: [
+      { to: '/app/tablet', icon: 'pi pi-tablet', label: t('nav.tablet') },
+      { to: '/app/mobile', icon: 'pi pi-mobile', label: t('nav.mobile') },
+    ],
+  },
 ])
 
-const title = computed(() => links.value.find((l) => l.to === route.path)?.label || t('app.name'))
+const title = computed(() =>
+  navGroups.value.flatMap((group) => group.items).find((link) => link.to === route.path)?.label || t('app.name'),
+)
 </script>
 
 <template>
@@ -136,28 +150,30 @@ const title = computed(() => links.value.find((l) => l.to === route.path)?.label
             <img class="brand-mark" src="/logo-icon.jpg" :alt="t('app.name')" />
             <div>
               <h1>{{ t('app.name') }}</h1>
-              <p>{{ settings.current.companyName }}</p>
+              <!-- <p>{{ settings.current.companyName }}</p> -->
             </div>
           </RouterLink>
           <nav class="sidebar-nav">
-            <RouterLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link"
-              :title="hoverOpen ? undefined : link.label"
-              @click="closeSidebar">
-              <i :class="link.icon" />
-              <span>{{ link.label }}</span>
-              <Badge v-if="link.to === '/sync' && sync.pending" :value="sync.pending" severity="warning" />
-            </RouterLink>
+            <div v-for="group in navGroups" :key="group.key" class="sidebar-nav-group">
+              <div class="sidebar-nav-label">{{ group.label }}</div>
+              <RouterLink v-for="link in group.items" :key="link.to" :to="link.to" class="nav-link"
+                :title="hoverOpen ? undefined : link.label" @click="closeSidebar">
+                <i :class="link.icon" />
+                <span>{{ link.label }}</span>
+                <Badge v-if="link.to === '/sync' && sync.pending" :value="sync.pending" severity="warning" />
+              </RouterLink>
+            </div>
           </nav>
         </aside>
         <div class="main">
           <header class="topbar">
-            <div class="topbar-start">
+            <div class="flex min-w-0 items-center gap-2 text-cyan-700">
               <Button class="menu-btn" icon="pi pi-bars" :aria-label="t('nav.menu')" @click="toggleSidebar" />
-              <strong class="topbar-title">{{ title }}</strong>
+              <strong class="min-w-0 truncate text-xl">{{ title }}</strong>
             </div>
-            <div class="topbar-end">
-              <Tag v-if="fromApiRunning" class="sync-from-api-badge" severity="info"
-                :value="t('dashboard.syncFromApiRunning', { batch: fromApiBatch, n: fromApiTotal })" />
+            <div class="flex min-w-0 shrink items-center gap-2">
+              <Tag v-if="fromApiRunning" class="sync-from-api-badge max-w-[min(16rem,42vw)] overflow-hidden"
+                severity="info" :value="t('dashboard.syncFromApiRunning', { batch: fromApiBatch, n: fromApiTotal })" />
               <LocaleSelect ref="localeSelect" :compact="shell === 'mobile'" />
               <UserMenu ref="userMenu" :compact="shell === 'mobile'" />
             </div>

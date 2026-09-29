@@ -19,6 +19,7 @@ const vi: MessageSchema = {
     tablet: 'Máy tính bảng',
     mobile: 'Điện thoại',
     web: 'Web',
+    app: 'App',
     menu: 'Menu',
   },
   shell: {
@@ -276,6 +277,8 @@ const vi: MessageSchema = {
     useLiveScan: 'Trên web hãy dùng camera live scan',
     bleUuid: 'Nhập Service UUID và Characteristic UUID trong Cài đặt',
     noWeight: 'Chưa có số cân',
+    pageNotFound: 'Không tìm thấy trang',
+    pageNotFoundHint: 'Đường dẫn không đúng hoặc dữ liệu không còn tồn tại.',
   },
 }
 

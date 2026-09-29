@@ -75,41 +75,41 @@ onUnmounted(async () => {
 </script>
 
 <template>
-  <div class="page-head">
-    <div>
-      <h2>{{ t('hardware.subtitle') }}</h2>
+  <div class="mb-2.5 flex items-end justify-between gap-3 max-md:flex-col max-md:items-stretch">
+    <div class="min-w-0">
+      <h2 class="m-0 mb-1 text-[26px] max-lg:text-[22px] max-md:text-xl">{{ t('hardware.subtitle') }}</h2>
     </div>
   </div>
 
-  <Message v-if="error" severity="error" style="margin-bottom:12px">{{ error }}</Message>
+  <Message v-if="error" class="mb-3" severity="error">{{ error }}</Message>
 
-  <div class="stat-grid">
-    <div class="panel">
-      <h3>{{ t('hardware.usb') }}</h3>
+  <div class="grid grid-cols-2 gap-3.5 max-md:grid-cols-1">
+    <div class="rounded-2xl border border-line bg-white p-2.5 shadow-panel">
+      <h3 class="m-0">{{ t('hardware.usb') }}</h3>
       <p>{{ canUseUsbSerial() ? t('hardware.serialReady') : t('hardware.serialNeed') }}</p>
       <p>{{ t('hardware.baudFromSettings') }}: {{ settings.current.scaleBaudRate }}</p>
       <Button :label="t('hardware.pickPort')" icon="pi pi-download" @click="usb" />
     </div>
-    <div class="panel">
-      <h3>{{ t('hardware.nfc') }}</h3>
+    <div class="rounded-2xl border border-line bg-white p-2.5 shadow-panel">
+      <h3 class="m-0">{{ t('hardware.nfc') }}</h3>
       <p>{{ t('hardware.status') }}: {{ nfc || t('hardware.notChecked') }}</p>
       <p>{{ t('hardware.tag') }}: {{ nfcValue || '—' }}</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <div class="flex flex-wrap gap-2">
         <Button :label="t('hardware.listenNfc')" @click="nfcOn" />
         <Button :label="t('common.stop')" severity="secondary" @click="stopNfcScan" />
       </div>
     </div>
-    <div class="panel stat-span">
-      <h3>{{ t('hardware.ble') }}</h3>
-      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+    <div class="col-span-full rounded-2xl border border-line bg-white p-2.5 shadow-panel">
+      <h3 class="m-0">{{ t('hardware.ble') }}</h3>
+      <div class="mb-3 flex flex-wrap gap-2">
         <Button :label="scanning ? t('hardware.scanning') : t('hardware.scanBle')" icon="pi pi-search"
           @click="scanBle" />
         <Button :label="t('hardware.stopScan')" severity="secondary" @click="stopScan" />
         <Button :label="t('common.disconnect')" @click="disconnect" />
       </div>
       <InputText id="ble-service-uuid" name="ble-service-uuid" :model-value="settings.current.bleServiceUuid" disabled
-        :placeholder="t('hardware.uuidPlaceholder')" style="width:100%;margin-bottom:8px" />
-      <div class="table-wrap">
+        :placeholder="t('hardware.uuidPlaceholder')" class="mb-2 w-full" />
+      <div class="w-full max-w-full overflow-x-auto">
         <DataTable :value="devices" scrollable>
           <Column field="name" :header="t('hardware.name')" />
           <Column field="deviceId" header="ID" />

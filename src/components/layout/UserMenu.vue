@@ -142,29 +142,29 @@ function logout() {
   <Menu ref="menu" class="user-menu" :model="items" popup />
   <Dialog v-model:visible="passwordOpen" modal :header="t('auth.changePassword')" :style="{ width: 'min(420px, 96vw)' }"
     @hide="closeChangePassword" :closable="false">
-    <form class="user-password-form" @submit.prevent="submitPassword">
-      <FloatLabel>
+    <form class="mt-1.5 flex flex-col gap-2" @submit.prevent="submitPassword">
+      <FloatLabel class="w-full">
         <Password input-id="current-password" v-model="currentPassword" v-bind="currentPasswordAttrs"
           :invalid="Boolean(errors.currentPassword)" :feedback="false" toggle-mask autocomplete="current-password"
-          :input-style="{ width: '100%' }" style="width:100%" />
+          class="w-full" :input-style="{ width: '100%' }" />
         <label for="current-password">{{ t('auth.currentPassword') }}</label>
       </FloatLabel>
       <small class="p-error">{{ errors.currentPassword }}</small>
-      <FloatLabel>
+      <FloatLabel class="w-full">
         <Password input-id="new-password" v-model="newPassword" v-bind="newPasswordAttrs"
           :invalid="Boolean(errors.newPassword)" :feedback="false" toggle-mask autocomplete="new-password"
-          :input-style="{ width: '100%' }" style="width:100%" />
+          class="w-full" :input-style="{ width: '100%' }" />
         <label for="new-password">{{ t('auth.newPassword') }}</label>
       </FloatLabel>
       <small class="p-error">{{ errors.newPassword }}</small>
-      <FloatLabel>
+      <FloatLabel class="w-full">
         <Password input-id="confirm-password" v-model="confirmPassword" v-bind="confirmPasswordAttrs"
           :invalid="Boolean(errors.confirmPassword)" :feedback="false" toggle-mask autocomplete="new-password"
-          :input-style="{ width: '100%' }" style="width:100%" />
+          class="w-full" :input-style="{ width: '100%' }" />
         <label for="confirm-password">{{ t('auth.confirmPassword') }}</label>
       </FloatLabel>
       <small class="p-error">{{ errors.confirmPassword }}</small>
-      <div class="user-password-actions">
+      <div class="mt-3 flex justify-end gap-2">
         <Button type="button" :label="t('common.cancel')" :raised="false" text :ripple="false"
           @click="closeChangePassword" />
         <Button type="submit" :label="t('common.save')" :ripple="false" />

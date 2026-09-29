@@ -17,6 +17,7 @@ const en = {
     tablet: 'Tablet',
     mobile: 'Mobile',
     web: 'Web',
+    app: 'App',
     menu: 'Menu',
   },
   shell: {
@@ -274,6 +275,8 @@ const en = {
     useLiveScan: 'On the web, use live camera scan',
     bleUuid: 'Enter Service UUID and Characteristic UUID in Settings',
     noWeight: 'No weight reading yet',
+    pageNotFound: 'Page not found',
+    pageNotFoundHint: 'This link is invalid or the data no longer exists.',
   },
 }
 

@@ -28,7 +28,7 @@ const router = createRouter({
         { path: 'app/mobile', name: 'app-mobile', component: () => import('@/views/app/mobile/Index.vue') },
       ],
     },
-    { path: '/:pathMatch(.*)*', redirect: '/' },
+    { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/PageNotFound.vue'), meta: { public: true } },
   ],
 })
 

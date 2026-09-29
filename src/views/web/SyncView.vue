@@ -82,9 +82,9 @@ async function wipeOutbox() {
 </script>
 
 <template>
-  <div class="page-head">
-    <div>
-      <h2>{{ t('sync.subtitle') }}</h2>
+  <div class="mb-2.5 flex items-end justify-between gap-3 max-md:flex-col max-md:items-stretch">
+    <div class="min-w-0">
+      <h2 class="m-0 mb-1 text-[26px] max-lg:text-[22px] max-md:text-xl">{{ t('sync.subtitle') }}</h2>
     </div>
   </div>
 
@@ -92,7 +92,7 @@ async function wipeOutbox() {
     {{ network.online ? t('sync.online') : t('sync.offline') }}
   </Message>
 
-  <div class="panel" style="margin:16px 0;display:flex;gap:8px;flex-wrap:wrap">
+  <div class="my-4 flex flex-wrap gap-2 rounded-2xl border border-line bg-white p-2.5 shadow-panel">
     <Button :label="t('sync.syncNow')" icon="pi pi-cloud-upload" :loading="sync.syncing" @click="doSync" />
     <Button :label="t('sync.backup')" icon="pi pi-database" :loading="sync.backingUp" @click="doBackup" />
     <Button :label="t('sync.excel')" icon="pi pi-file-excel" severity="success" @click="exportKind('xlsx')" />
@@ -105,9 +105,9 @@ async function wipeOutbox() {
     formatDateTime(sync.lastSyncAt) }}</p>
   <p v-if="message">{{ message }}</p>
 
-  <div class="panel">
-    <h3>{{ t('sync.outbox') }} ({{ outbox.length }})</h3>
-    <div class="table-wrap">
+  <div class="rounded-2xl border border-line bg-white p-2.5 shadow-panel">
+    <h3 class="m-0">{{ t('sync.outbox') }} ({{ outbox.length }})</h3>
+    <div class="w-full max-w-full overflow-x-auto">
       <DataTable :value="outbox" scrollable>
         <Column field="entity" header="Entity" />
         <Column field="action" header="Action" />

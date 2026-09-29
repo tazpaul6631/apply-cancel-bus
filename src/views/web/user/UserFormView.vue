@@ -15,6 +15,7 @@ import { queryUserGetOne, updateUser, userCreate } from '@/services/api/user'
 import { queryRoleResult } from '@/services/api/role'
 import { readApiFailure } from '@/services/api/error'
 import { useAuthStore } from '@/stores/auth'
+import { useRouter } from 'vue-router'
 import type { ViewRole } from '@/types/api'
 
 const props = defineProps<{
@@ -27,6 +28,7 @@ const emit = defineEmits<{
 }>()
 
 const { t, locale } = useI18n()
+const router = useRouter()
 const auth = useAuthStore()
 const editing = computed(() => Boolean(props.userId))
 const saving = ref(false)
@@ -91,7 +93,7 @@ onMounted(async () => {
     if (!props.userId) return
     const res = await queryUserGetOne(props.userId)
     if (!res.success || !res.data) {
-      formError.value = res.message || t('user.notFound')
+      await router.replace({ name: 'not-found' })
       return
     }
     setValues({
@@ -151,11 +153,11 @@ const submit = handleSubmit(async (values) => {
 </script>
 
 <template>
-  <form class="user-form" @submit.prevent="submit">
+  <form class="mt-1.5 grid gap-3" @submit.prevent="submit">
     <div>
       <FloatLabel>
         <InputText id="user-code" name="code" v-model="code" :invalid="Boolean(errors.code)" v-bind="codeAttrs"
-          :disabled="loading" style="width:100%" />
+          :disabled="loading" class="w-full" />
         <label for="user-code">{{ t('user.code') }}</label>
       </FloatLabel>
       <small class="p-error">{{ errors.code }}</small>
@@ -163,7 +165,7 @@ const submit = handleSubmit(async (values) => {
     <div>
       <FloatLabel>
         <InputText id="user-email" name="email" v-model="email" :invalid="Boolean(errors.email)" v-bind="emailAttrs"
-          :disabled="loading" style="width:100%" />
+          :disabled="loading" class="w-full" />
         <label for="user-email">{{ t('user.email') }}</label>
       </FloatLabel>
       <small class="p-error">{{ errors.email }}</small>
@@ -171,7 +173,7 @@ const submit = handleSubmit(async (values) => {
     <div>
       <FloatLabel>
         <InputText id="user-name" name="name" v-model="name" :invalid="Boolean(errors.name)" v-bind="nameAttrs"
-          :disabled="loading" style="width:100%" />
+          :disabled="loading" class="w-full" />
         <label for="user-name">{{ t('user.name') }}</label>
       </FloatLabel>
       <small class="p-error">{{ errors.name }}</small>
@@ -180,7 +182,7 @@ const submit = handleSubmit(async (values) => {
       <FloatLabel>
         <Select input-id="user-role" name="roleId" v-model="roleId" :invalid="Boolean(errors.roleId)"
           v-bind="roleIdAttrs" :options="roleOptions" option-label="label" option-value="id" :disabled="loading"
-          style="width:100%" />
+          class="w-full" />
         <label for="user-role">{{ t('user.role') }}</label>
       </FloatLabel>
       <small class="p-error">{{ errors.roleId }}</small>
@@ -188,19 +190,19 @@ const submit = handleSubmit(async (values) => {
     <div v-if="!editing">
       <FloatLabel>
         <Password input-id="user-password" v-model="password" :invalid="Boolean(errors.password)" v-bind="passwordAttrs"
-          autocomplete="new-password" :disabled="loading" :input-style="{ width: '100%' }" style="width:100%" />
+          autocomplete="new-password" :disabled="loading" class="w-full" :input-style="{ width: '100%' }" />
         <label for="user-password">{{ t('user.password') }}</label>
       </FloatLabel>
       <small class="p-error">{{ errors.password }}</small>
     </div>
-    <div class="user-form-active">
+    <div class="flex items-center gap-2.5">
       <ToggleSwitch input-id="user-active" v-model="isActive" :invalid="Boolean(errors.isActive)" v-bind="isActiveAttrs"
         :disabled="loading" />
       <label for="user-active">{{ t('user.active') }}</label>
       <small class="p-error">{{ errors.isActive }}</small>
     </div>
     <Message v-if="formError" severity="error">{{ formError }}</Message>
-    <div class="user-form-actions">
+    <div class="flex flex-wrap justify-end gap-2">
       <Button type="button" :label="t('common.cancel')" :raised="false" text :disabled="saving"
         @click="emit('cancel')" />
       <Button type="submit" :loading="saving" :disabled="loading" :label="t('common.save')" icon="pi pi-save" />

@@ -38,39 +38,38 @@ onMounted(refreshCounts)
 </script>
 
 <template>
-  <div class="page-head">
-    <div>
-      <h2>{{ t('dashboard.subtitle', {
+  <div class="mb-2.5 flex items-end justify-between gap-3 max-md:flex-col max-md:items-stretch max-md:[&_.p-button]:w-full">
+    <div class="min-w-0">
+      <h2 class="m-0 mb-1 text-[26px] max-lg:text-[22px] max-md:text-xl">{{ t('dashboard.subtitle', {
         store: isNative() ? t('dashboard.native') : t('dashboard.webOpfs'), platform:
           platformName()
       }) }}</h2>
-      <p></p>
     </div>
     <Button :label="t('dashboard.syncFromApi')" icon="pi pi-download" :loading="fromApiRunning"
       :disabled="!network.online || fromApiRunning" @click="sync.runFromApi" />
     <Button :label="t('dashboard.addUser')" icon="pi pi-plus" @click="router.push('/users')" />
   </div>
 
-  <div class="stat-grid">
-    <div class="stat-card">
-      <div class="label">{{ t('dashboard.products') }}</div>
-      <div class="value">{{ products }}</div>
+  <div class="grid grid-cols-2 gap-3.5 max-md:grid-cols-1">
+    <div class="rounded-2xl border border-line bg-white p-2.5 shadow-panel">
+      <div class="text-[13px] text-[#5b736a]">{{ t('dashboard.products') }}</div>
+      <div class="mt-2 text-[28px] font-bold">{{ products }}</div>
     </div>
-    <div class="stat-card">
-      <div class="label">{{ t('dashboard.pending') }}</div>
-      <div class="value">{{ pending }}</div>
+    <div class="rounded-2xl border border-line bg-white p-2.5 shadow-panel">
+      <div class="text-[13px] text-[#5b736a]">{{ t('dashboard.pending') }}</div>
+      <div class="mt-2 text-[28px] font-bold">{{ pending }}</div>
     </div>
-    <div class="stat-card">
-      <div class="label">{{ t('dashboard.scans') }}</div>
-      <div class="value">{{ scans }}</div>
+    <div class="rounded-2xl border border-line bg-white p-2.5 shadow-panel">
+      <div class="text-[13px] text-[#5b736a]">{{ t('dashboard.scans') }}</div>
+      <div class="mt-2 text-[28px] font-bold">{{ scans }}</div>
     </div>
-    <div class="stat-card">
-      <div class="label">{{ t('dashboard.media') }}</div>
-      <div class="value">{{ media }}</div>
+    <div class="rounded-2xl border border-line bg-white p-2.5 shadow-panel">
+      <div class="text-[13px] text-[#5b736a]">{{ t('dashboard.media') }}</div>
+      <div class="mt-2 text-[28px] font-bold">{{ media }}</div>
     </div>
   </div>
 
-  <div class="panel" style="margin-top:16px">
+  <div class="mt-4 rounded-2xl border border-line bg-white p-2.5 shadow-panel">
     <p>
       <strong>{{ t('dashboard.connection') }}:</strong>
       {{ network.online ? t('common.online') : t('common.offline') }} ({{ network.connectionType }})

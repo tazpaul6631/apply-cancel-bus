@@ -109,30 +109,32 @@ function remove(id: string) {
 </script>
 
 <template>
-  <div class="page-head">
-    <div>
-      <h2>{{ t('media.subtitle') }}</h2>
+  <div class="mb-2.5 flex items-end justify-between gap-3 max-md:flex-col max-md:items-stretch">
+    <div class="min-w-0">
+      <h2 class="m-0 mb-1 text-[26px] max-lg:text-[22px] max-md:text-xl">{{ t('media.subtitle') }}</h2>
     </div>
   </div>
 
-  <Message v-if="error" severity="error" style="margin-bottom:12px">{{ error }}</Message>
+  <Message v-if="error" class="mb-3" severity="error">{{ error }}</Message>
 
-  <div class="panel" style="margin-bottom:16px">
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+  <div class="mb-4 rounded-2xl border border-line bg-white p-2.5 shadow-panel">
+    <div class="mb-3 flex flex-wrap gap-2">
       <Button :label="t('media.capture')" icon="pi pi-camera" @click="photo" />
       <Button :label="t('media.gallery')" icon="pi pi-images" severity="secondary" @click="gallery" />
       <Button v-if="!recording" :label="t('media.recordStart')" icon="pi pi-circle" severity="danger"
         @click="startRec" />
       <Button v-else :label="t('media.recordStop')" icon="pi pi-stop" @click="stopRec" />
     </div>
-    <video ref="videoEl" muted playsinline style="width:100%;max-width:480px;border-radius:12px;background:#111" />
+    <video ref="videoEl" muted playsinline class="w-full max-w-[480px] rounded-xl bg-neutral-900" />
   </div>
 
-  <div class="media-grid">
-    <div v-for="item in items" :key="item.id" class="panel media-card">
-      <img v-if="item.kind === 'photo' && item.preview" :src="item.preview" alt="" />
-      <video v-else-if="item.preview" :src="item.preview" controls />
-      <div style="margin-top:8px">
+  <div class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3 max-md:grid-cols-1">
+    <div v-for="item in items" :key="item.id" class="rounded-2xl border border-line bg-white p-2.5 shadow-panel">
+      <img v-if="item.kind === 'photo' && item.preview" class="h-[140px] w-full rounded-xl bg-neutral-900 object-cover"
+        :src="item.preview" alt="" />
+      <video v-else-if="item.preview" class="h-[140px] w-full rounded-xl bg-neutral-900 object-cover" :src="item.preview"
+        controls />
+      <div class="mt-2">
         <strong>{{ item.kind }}</strong>
         <div>{{ formatBytes(item.size) }}</div>
         <div>{{ formatDateTime(item.createdAt) }}</div>

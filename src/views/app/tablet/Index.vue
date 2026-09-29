@@ -8,12 +8,12 @@ const settings = useSettingsStore()
 </script>
 
 <template>
-  <div class="page-head">
-    <div>
-      <h2>{{ settings.current.companyName }} · {{ platformName() }}</h2>
+  <div class="mb-2.5 flex items-end justify-between gap-3">
+    <div class="min-w-0">
+      <h2 class="m-0 mb-1 text-[26px] max-lg:text-[22px] max-md:text-xl">{{ settings.current.companyName }} · {{ platformName() }}</h2>
     </div>
   </div>
-  <div class="panel">
+  <div class="rounded-2xl border border-line bg-white p-2.5 shadow-panel">
     <p>{{ t('shell.shared') }}</p>
   </div>
 </template>

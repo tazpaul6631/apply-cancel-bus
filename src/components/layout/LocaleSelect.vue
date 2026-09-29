@@ -30,14 +30,14 @@ async function change(code: AppLocale) {
       <template #value="slotProps">
         <span v-if="slotProps.value" class="locale-option">
           <img :src="localeMeta(slotProps.value).flag" alt="" />
-          <span v-if="!compact" class="locale-option-label">{{ localeMeta(slotProps.value).label }}</span>
+          <span v-if="!compact">{{ localeMeta(slotProps.value).label }}</span>
         </span>
         <span v-else>{{ t('common.language') }}</span>
       </template>
       <template #option="slotProps">
         <span class="locale-option">
           <img :src="slotProps.option.flag" alt="" />
-          <span v-if="!compact">{{ slotProps.option.label }}</span>
+          <span>{{ slotProps.option.label }}</span>
         </span>
       </template>
     </Select>

@@ -65,7 +65,7 @@ onMounted(async () => {
     applyLocale(normalizeLocale(settings.current.locale))
     await useSyncStore().refresh()
     await auth.load()
-    if (!auth.isLoggedIn && route.path !== '/login') {
+    if (!auth.isLoggedIn && !route.meta.public) {
       await router.replace({ name: 'login', query: { redirect: route.fullPath } })
     } else if (auth.isLoggedIn && route.path === '/login') {
       await router.replace(homePathForShell())
@@ -103,7 +103,8 @@ onUnmounted(() => {
     <p>{{ t('auth.sessionExpired') }}</p>
     <p>{{ t('auth.redirectIn', { seconds: countdown }) }}</p>
   </Dialog>
-  <div v-if="!ready" class="app-boot">
+  <div v-if="!ready" class="grid min-h-dvh place-items-center gap-3 text-mint"
+    :style="{ padding: 'var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)' }">
     <ProgressSpinner />
     <div>{{ t('app.booting') }}</div>
     <Message v-if="error" severity="error">{{ error }}</Message>

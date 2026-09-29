@@ -19,6 +19,7 @@ const zhTW: MessageSchema = {
     tablet: '平板',
     mobile: '手機',
     web: '網頁',
+    app: 'App',
     menu: '選單',
   },
   shell: {
@@ -276,6 +277,8 @@ const zhTW: MessageSchema = {
     useLiveScan: '在網頁請使用即時相機掃描',
     bleUuid: '請在設定中輸入 Service UUID 與 Characteristic UUID',
     noWeight: '尚無重量讀數',
+    pageNotFound: '找不到頁面',
+    pageNotFoundHint: '連結無效，或資料已不存在。',
   },
 }
 

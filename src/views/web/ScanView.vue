@@ -148,15 +148,15 @@ async function toggleNfc() {
 
 <template>
   <div class="page-fill">
-    <div class="page-head">
-      <div>
-        <h2>{{ t('scan.subtitle') }}</h2>
+    <div class="mb-2.5 flex shrink-0 items-end justify-between gap-3 max-md:flex-col max-md:items-stretch">
+      <div class="min-w-0">
+        <h2 class="m-0 mb-1 text-[26px] max-lg:text-[22px] max-md:text-xl">{{ t('scan.subtitle') }}</h2>
       </div>
     </div>
 
-    <div class="stat-grid" style="margin-bottom:16px">
-      <div class="panel">
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+    <div class="mb-4 grid shrink-0 grid-cols-2 gap-3.5 max-md:grid-cols-1">
+      <div class="rounded-2xl border border-line bg-white p-2.5 shadow-panel">
+        <div class="mb-3 flex flex-wrap gap-2">
           <Button v-if="isNative()" :label="compact ? undefined : t('scan.native')" icon="pi pi-camera"
             :aria-label="t('scan.native')" @click="doNative" />
           <Button :label="compact ? undefined : nfcLabel" icon="pi pi-wifi" :aria-label="nfcLabel" @click="toggleNfc" />
@@ -167,16 +167,16 @@ async function toggleNfc() {
         <p>{{ t('scan.nfcStatus') }}:
           <Tag :value="nfc" />
         </p>
-        <div v-show="live" id="live-scanner" class="scanner-box" />
-        <div v-if="last" class="panel" style="margin-top:12px;background:#f4faf7">
+        <div v-show="live" id="live-scanner" class="min-h-[280px] w-full max-w-[420px] overflow-hidden rounded-2xl bg-neutral-900" />
+        <div v-if="last" class="mt-3 rounded-2xl border border-line bg-[#f4faf7] p-2.5 shadow-panel">
           <strong>{{ t('scan.result') }}:</strong> {{ last.value }}
           <div>{{ last.kind }} · {{ last.format }}</div>
           <div v-if="product">{{ t('scan.matched', { sku: product.sku, name: product.name }) }}</div>
           <div v-else>{{ t('scan.unmatched') }}</div>
         </div>
-        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-          <FloatLabel style="flex:1;min-width:8rem">
-            <InputText id="manual-input" name="manual-input" v-model="manual" style="width:100%" />
+        <div class="mt-3 flex flex-wrap gap-2">
+          <FloatLabel class="min-w-32 flex-1">
+            <InputText id="manual-input" name="manual-input" v-model="manual" class="w-full" />
             <label for="manual-input">{{ t('scan.manualPlaceholder') }}</label>
           </FloatLabel>
           <Button :label="t('common.save')" @click="saveManual" />
@@ -184,9 +184,9 @@ async function toggleNfc() {
       </div>
     </div>
 
-    <div class="panel stat-span page-fill-panel">
-      <h3>{{ t('scan.history') }}</h3>
-      <div class="table-wrap table-wrap-fill">
+    <div class="page-fill-panel col-span-full rounded-2xl border border-line bg-white p-2.5 shadow-panel">
+      <h3 class="mb-3 shrink-0">{{ t('scan.history') }}</h3>
+      <div class="table-wrap-fill w-full max-w-full overflow-x-auto">
         <DataTable :value="logs" paginator :rows="8" :rows-per-page-options="[5, 10, 20]" scrollable
           scroll-height="flex" :paginator-template="paginatorTemplate" :current-page-report-template="pageReport">
           <Column field="kind" :header="t('scan.kind')" />
@@ -196,10 +196,10 @@ async function toggleNfc() {
             <template #body="{ data }">{{ formatDateTime(data.createdAt) }}</template>
           </Column>
           <template #empty>
-            <div class="table-empty">
-              <i class="pi pi-inbox" />
-              <p class="table-empty-title">{{ t('scan.emptyTitle') }}</p>
-              <p>{{ t('scan.emptyHint') }}</p>
+            <div class="table-empty flex min-h-full flex-col items-center justify-center gap-2 px-4 py-10 text-center text-muted">
+              <i class="pi pi-inbox text-[1.75rem]" />
+              <p class="m-0 font-semibold text-ink">{{ t('scan.emptyTitle') }}</p>
+              <p class="m-0">{{ t('scan.emptyHint') }}</p>
             </div>
           </template>
         </DataTable>

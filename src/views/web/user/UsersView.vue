@@ -148,21 +148,21 @@ onUnmounted(() => {
 
 <template>
   <div class="page-fill users-page" :data-shell="shell">
-    <div class="panel page-fill-panel">
-      <div class="user-toolbar">
-        <div class="user-search-toolbar">
-          <FloatLabel style="flex:1;min-width:8rem">
-            <InputText id="user-search" name="user-search" v-model="q" style="width:100%" @keydown.enter="load" />
+    <div class="page-fill-panel rounded-2xl border border-line bg-white p-2.5 shadow-panel">
+      <div class="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2 max-md:flex-col max-md:items-stretch">
+        <div class="flex min-w-0 flex-1 items-center gap-2 max-md:w-full">
+          <FloatLabel class="min-w-32 flex-1">
+            <InputText id="user-search" name="user-search" v-model="q" class="w-full" @keydown.enter="load" />
             <label for="user-search">{{ t('user.searchPlaceholder') }}</label>
           </FloatLabel>
           <Button :label="compact ? undefined : t('common.clearFilter')" :ripple="false" icon="pi pi-filter-slash"
             :loading="loading" :disabled="!q.trim()" :aria-label="t('common.clearFilter')" @click="clearFilter" />
         </div>
-        <div class="user-add-toolbar">
+        <div class="shrink-0 max-md:w-full max-md:[&_.p-button]:w-full">
           <Button :label="t('user.add')" :ripple="false" icon="pi pi-plus" @click="openCreate" />
         </div>
       </div>
-      <div class="table-wrap table-wrap-fill">
+      <div class="table-wrap-fill w-full max-w-full overflow-x-auto">
         <DataTable :value="tableRows" paginator :rows="10" :rows-per-page-options="[5, 10, 20]" striped-rows row-hover
           scrollable scroll-height="flex" :paginator-template="paginatorTemplate"
           :current-page-report-template="pageReport">
@@ -175,9 +175,9 @@ onUnmounted(() => {
           <Column field="name" :header="t('user.name')" :sortable="!loading">
             <template #body="{ data }">
               <Skeleton v-if="loading" width="65%" height="1rem" />
-              <div v-else class="user-name-cell">
+              <div v-else class="flex min-w-0 flex-col gap-0.5">
                 <span>{{ data.name }}</span>
-                <small v-if="compact">{{ data.email }}</small>
+                <small v-if="compact" class="text-muted [overflow-wrap:anywhere]">{{ data.email }}</small>
               </div>
             </template>
           </Column>
@@ -200,22 +200,22 @@ onUnmounted(() => {
               <span v-else>{{ formatDateTime(data.updatedAt) }}</span>
             </template>
           </Column>
-          <Column :header="t('common.actions')" class="actions">
+          <Column :header="t('common.actions')" class="text-center">
             <template #body="{ data }">
               <Skeleton v-if="loading" width="4rem" height="2rem" />
-              <template v-else>
+              <div v-else class="flex justify-evenly">
                 <Button icon="pi pi-pencil" :ripple="false" :aria-label="t('user.editTitle')"
                   @click="openEdit(data.id)" />
                 <Button icon="pi pi-trash" :ripple="false" severity="danger" :aria-label="t('common.delete')"
                   @click="remove(data)" />
-              </template>
+              </div>
             </template>
           </Column>
           <template #empty>
-            <div class="table-empty">
-              <i class="pi pi-inbox" />
-              <p class="table-empty-title">{{ t('user.emptyTitle') }}</p>
-              <p>{{ t('user.emptyHint') }}</p>
+            <div class="table-empty flex min-h-full flex-col items-center justify-center gap-2 px-4 py-10 text-center text-muted">
+              <i class="pi pi-inbox text-[1.75rem]" />
+              <p class="m-0 font-semibold text-ink">{{ t('user.emptyTitle') }}</p>
+              <p class="m-0">{{ t('user.emptyHint') }}</p>
             </div>
           </template>
         </DataTable>
