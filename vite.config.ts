@@ -1,6 +1,7 @@
 import { existsSync, copyFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
+import basicSsl from '@vitejs/plugin-basic-ssl'
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
@@ -19,7 +20,7 @@ function copySqlWasm() {
 copySqlWasm()
 
 export default defineConfig({
-  plugins: [vue(), tailwindcss()],
+  plugins: [vue(), tailwindcss(), basicSsl()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -31,6 +32,10 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    host: true,
+  },
+  preview: {
+    port: 4173,
     host: true,
   },
   build: {

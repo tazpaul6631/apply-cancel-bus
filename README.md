@@ -26,7 +26,27 @@ npm install
 npm run dev
 ```
 
-Mở [http://localhost:5173](http://localhost:5173). Sửa Vue/TS là HMR ngay.
+Mở [https://localhost:5173](https://localhost:5173) (HTTPS tự ký — lần đầu Chrome: Advanced → Proceed). Sửa Vue/TS là HMR ngay.
+
+### Share LAN (máy cùng mạng)
+
+Vite bind `0.0.0.0` + HTTPS (`@vitejs/plugin-basic-ssl`). Terminal in URL **Network**, ví dụ `https://10.0.149.28:5173`.
+
+1. Máy host: `npm run dev`
+2. Máy khác (cùng Wi‑Fi/LAN): mở URL Network đó trên **Chrome/Edge desktop**
+3. Chấp nhận cert tự ký lần đầu
+4. Windows Firewall: cho phép inbound TCP **5173** (dev) / **4173** (preview)
+
+**Giống web production trên LAN** (build tĩnh, không HMR):
+
+```bash
+npm run build
+npm run preview:lan
+```
+
+Máy khác mở `https://IP:4173`.
+
+Trang **Đổi tên ảnh** cần secure context (HTTPS hoặc localhost) mới mở được thư mục (`showDirectoryPicker`). Mở bằng `http://IP:…` sẽ hiện cảnh báo cần Chrome dù đã dùng Chrome.
 
 **App trên máy (tablet / phone)** — lệnh xong là thoát, không hot-reload:
 
@@ -41,8 +61,10 @@ Label Web / Tablet / Mobile trên login chỉ theo độ rộng màn hình — c
 
 | Script | Việc |
 |---|---|
-| `npm run dev` | Vite `http://localhost:5173` (web) |
+| `npm run dev` | Vite HTTPS `https://localhost:5173` (+ LAN Network URL) |
 | `npm run build` | Typecheck + `dist/` (deploy web hoặc dùng cho sync) |
+| `npm run preview` | Serve `dist/` local |
+| `npm run preview:lan` | Serve `dist/` HTTPS, mở LAN (`--host`) |
 | `npm run cap:sync` | Build + `npx cap sync` |
 | `npm run cap:android` | Mở Android Studio |
 
@@ -61,10 +83,10 @@ API hiện tại là **HTTP**. Capacitor dùng `androidScheme: 'http'` để tr�
 
 Backend CORS (có credentials thì không dùng `*`) cần cho:
 
-- `http://localhost:5173` — Vite
+- `https://localhost:5173` — Vite
 - `http://localhost` — APK (`androidScheme: 'http'`)
 - domain web production khi deploy `dist/`
-- IP LAN Vite nếu mở từ máy khác (`http://10.x.x.x:5173`)
+- IP LAN Vite nếu mở từ máy khác (`https://10.x.x.x:5173`)
 
 Không set `server.url` (live-reload) trong bản release — APK đọc file trong `dist/`, origin vẫn `http://localhost`.
 
