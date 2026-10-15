@@ -119,6 +119,7 @@ const navGroups = computed(() => [
       { to: '/hardware', icon: 'pi pi-wifi', label: t('nav.hardware') },
       { to: '/media', icon: 'pi pi-camera', label: t('nav.media') },
       { to: '/sync', icon: 'pi pi-sync', label: t('nav.sync') },
+      { to: '/rename-png', icon: 'pi pi-images', label: t('nav.renamePng') },
       { to: '/settings', icon: 'pi pi-cog', label: t('nav.settings') },
     ],
   },
