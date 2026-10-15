@@ -46,6 +46,46 @@ interface NDEFReaderConstructor {
   new (): NDEFReader
 }
 
+type FileSystemPermissionMode = 'read' | 'readwrite'
+
+interface FileSystemCreateWritableOptions {
+  keepExistingData?: boolean
+}
+
+interface FileSystemWritableFileStream extends WritableStream {
+  write(data: BufferSource | Blob | string): Promise<void>
+  seek(position: number): Promise<void>
+  truncate(size: number): Promise<void>
+}
+
+interface FileSystemHandle {
+  readonly kind: 'file' | 'directory'
+  readonly name: string
+}
+
+interface FileSystemFileHandle extends FileSystemHandle {
+  readonly kind: 'file'
+  getFile(): Promise<File>
+  createWritable(options?: FileSystemCreateWritableOptions): Promise<FileSystemWritableFileStream>
+  move?(name: string): Promise<void>
+}
+
+interface FileSystemDirectoryHandle extends FileSystemHandle {
+  readonly kind: 'directory'
+  getFileHandle(name: string, options?: { create?: boolean }): Promise<FileSystemFileHandle>
+  getDirectoryHandle(name: string, options?: { create?: boolean }): Promise<FileSystemDirectoryHandle>
+  removeEntry(name: string, options?: { recursive?: boolean }): Promise<void>
+  entries(): AsyncIterableIterator<[string, FileSystemHandle]>
+  keys(): AsyncIterableIterator<string>
+  values(): AsyncIterableIterator<FileSystemHandle>
+}
+
+interface DirectoryPickerOptions {
+  id?: string
+  mode?: FileSystemPermissionMode
+  startIn?: FileSystemHandle | 'desktop' | 'documents' | 'downloads' | 'music' | 'pictures' | 'videos'
+}
+
 interface Navigator {
   serial?: Serial
   bluetooth?: unknown
@@ -53,4 +93,5 @@ interface Navigator {
 
 interface Window {
   NDEFReader?: NDEFReaderConstructor
+  showDirectoryPicker?: (options?: DirectoryPickerOptions) => Promise<FileSystemDirectoryHandle>
 }

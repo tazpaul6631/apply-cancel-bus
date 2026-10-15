@@ -1,28 +1,27 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useForm } from 'vee-validate'
-import { toTypedSchema } from '@vee-validate/zod'
 import InputText from '@/components/ui/AppInputText.vue'
 import Password from '@/components/ui/AppPassword.vue'
 import FloatLabel from '@/components/ui/AppFloatLabel.vue'
 import Button from '@/components/ui/AppButton.vue'
 import Message from '@/components/ui/AppMessage.vue'
-import { createLoginSchema } from '@/schemas/login'
 import { useSettingsStore } from '@/stores/settings'
 import LocaleSelect from '@/components/layout/LocaleSelect.vue'
 import { detectDeviceShell, homePathForShell, type DeviceShell } from '@/adapters/platform'
 import { useAuthStore } from '@/stores/auth'
 import { readApiFailure } from '@/services/api/error'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const settings = useSettingsStore()
 const auth = useAuthStore()
 const submitting = ref(false)
 const credentialError = ref('')
+const email = ref('')
+const password = ref('')
 const shell = ref<DeviceShell>(detectDeviceShell())
 
 function refreshShell() {
@@ -38,42 +37,35 @@ onUnmounted(() => {
   window.removeEventListener('resize', refreshShell)
 })
 
-const { defineField, handleSubmit, errors, validateField } = useForm({
-  validationSchema: computed(() => {
-    void locale.value
-    return toTypedSchema(createLoginSchema())
-  }),
-  initialValues: { email: '', password: '' },
-  validateOnMount: false,
-})
-
-const [email, emailAttrs] = defineField('email', { validateOnModelUpdate: true })
-const [password, passwordAttrs] = defineField('password', { validateOnModelUpdate: true })
-
 function clearCredentialError() {
   if (credentialError.value) credentialError.value = ''
 }
 
-const submit = handleSubmit(async (values) => {
+async function submit() {
   credentialError.value = ''
   submitting.value = true
   try {
-    const res = await auth.login(values.email, values.password)
-    if (res.success && auth.isLoggedIn) {
-      const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
-      const target = redirect.startsWith('/') && !redirect.startsWith('/login')
-        ? redirect
-        : homePathForShell()
-      await router.replace(target)
+    // Local hardcoded login — no API
+    // const res = await auth.login(email.value, password.value)
+    // if (!res.success || !auth.isLoggedIn) {
+    //   credentialError.value = res.message || t('auth.invalid')
+    //   return
+    // }
+    const ok = await auth.enterWithoutAuth(email.value, password.value)
+    if (!ok) {
+      credentialError.value = t('auth.invalid')
       return
     }
-    credentialError.value = res.message || t('auth.invalid')
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+    const target =
+      redirect.startsWith('/') && !redirect.startsWith('/login') ? redirect : homePathForShell()
+    await router.replace(target)
   } catch (err) {
     credentialError.value = readApiFailure(err) || t('auth.invalid')
   } finally {
     submitting.value = false
   }
-})
+}
 </script>
 
 <template>
@@ -106,21 +98,18 @@ const submit = handleSubmit(async (values) => {
 
       <div>
         <FloatLabel variant="on">
-          <InputText id="email" v-model="email" v-bind="emailAttrs" :invalid="Boolean(errors.email)"
-            autocomplete="email" class="w-full" @update:model-value="clearCredentialError" />
+          <InputText id="email" v-model="email" autocomplete="email" class="w-full"
+            @update:model-value="clearCredentialError" />
           <label for="email">{{ t('auth.email') }}</label>
         </FloatLabel>
-        <small class="p-error">{{ errors.email }}</small>
       </div>
       <div>
         <FloatLabel variant="on">
-          <Password input-id="password" v-model="password" v-bind="passwordAttrs" :invalid="Boolean(errors.password)"
-            :feedback="false" toggle-mask autocomplete="current-password" class="block w-full"
-            :input-style="{ width: '100%' }" @blur="void validateField('password')"
+          <Password input-id="password" v-model="password" :feedback="false" toggle-mask
+            autocomplete="current-password" class="block w-full" :input-style="{ width: '100%' }"
             @update:model-value="clearCredentialError" />
           <label for="password">{{ t('auth.password') }}</label>
         </FloatLabel>
-        <small class="p-error">{{ errors.password }}</small>
       </div>
 
       <Message v-if="credentialError" severity="error">{{ credentialError }}</Message>

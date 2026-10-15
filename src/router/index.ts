@@ -23,6 +23,7 @@ const router = createRouter({
         { path: 'hardware', name: 'hardware', component: () => import('@/views/web/HardwareView.vue') },
         { path: 'media', name: 'media', component: () => import('@/views/web/MediaView.vue') },
         { path: 'sync', name: 'sync', component: () => import('@/views/web/SyncView.vue') },
+        { path: 'rename-png', name: 'rename-png', component: () => import('@/views/web/RenamePngView.vue') },
         { path: 'settings', name: 'settings', component: () => import('@/views/web/SettingsView.vue') },
         { path: 'app/tablet', name: 'app-tablet', component: () => import('@/views/app/tablet/Index.vue') },
         { path: 'app/mobile', name: 'app-mobile', component: () => import('@/views/app/mobile/Index.vue') },
@@ -42,9 +43,9 @@ router.beforeEach((to) => {
     if (auth.isLoggedIn && to.name === 'login') return homePathForShell()
     return true
   }
-  if (!auth.isLoggedIn) {
-    return { name: 'login', query: { redirect: to.fullPath } }
-  }
+  // if (!auth.isLoggedIn) {
+  //   return { name: 'login', query: { redirect: to.fullPath } }
+  // }
   return true
 })
 

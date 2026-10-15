@@ -163,16 +163,16 @@ onUnmounted(() => {
         </div>
       </div>
       <div class="table-wrap-fill w-full max-w-full overflow-x-auto">
-        <DataTable :value="tableRows" paginator :rows="10" :rows-per-page-options="[5, 10, 20]" striped-rows row-hover
-          scrollable scroll-height="flex" :paginator-template="paginatorTemplate"
+        <DataTable :key="shell" :value="tableRows" data-key="id" paginator :rows="10" :rows-per-page-options="[5, 10, 20]"
+          striped-rows row-hover scrollable scroll-height="flex" :paginator-template="paginatorTemplate"
           :current-page-report-template="pageReport">
-          <Column v-if="showCode" field="code" :header="t('user.code')" :sortable="!loading">
+          <Column field="code" column-key="code" :hidden="!showCode" :header="t('user.code')" :sortable="!loading">
             <template #body="{ data }">
               <Skeleton v-if="loading" width="60%" height="1rem" />
               <span v-else>{{ data.code }}</span>
             </template>
           </Column>
-          <Column field="name" :header="t('user.name')" :sortable="!loading">
+          <Column field="name" column-key="name" :header="t('user.name')" :sortable="!loading">
             <template #body="{ data }">
               <Skeleton v-if="loading" width="65%" height="1rem" />
               <div v-else class="flex min-w-0 flex-col gap-0.5">
@@ -181,26 +181,26 @@ onUnmounted(() => {
               </div>
             </template>
           </Column>
-          <Column v-if="showEmailColumn" field="email" :header="t('user.email')" :sortable="!loading">
+          <Column field="email" column-key="email" :hidden="!showEmailColumn" :header="t('user.email')" :sortable="!loading">
             <template #body="{ data }">
               <Skeleton v-if="loading" width="70%" height="1rem" />
               <span v-else>{{ data.email }}</span>
             </template>
           </Column>
-          <Column v-if="showActive" :header="t('user.active')">
+          <Column field="isActive" column-key="isActive" :hidden="!showActive" :header="t('user.active')">
             <template #body="{ data }">
               <Skeleton v-if="loading" width="3rem" height="1.25rem" />
               <Tag v-else :value="data.isActive ? t('common.yes') : t('common.no')"
                 :severity="data.isActive ? 'success' : 'secondary'" />
             </template>
           </Column>
-          <Column v-if="showUpdated" :header="t('user.updated')">
+          <Column field="updatedAt" column-key="updatedAt" :hidden="!showUpdated" :header="t('user.updated')">
             <template #body="{ data }">
               <Skeleton v-if="loading" width="50%" height="1rem" />
               <span v-else>{{ formatDateTime(data.updatedAt) }}</span>
             </template>
           </Column>
-          <Column :header="t('common.actions')" class="text-center">
+          <Column column-key="actions" :header="t('common.actions')" class="text-center">
             <template #body="{ data }">
               <Skeleton v-if="loading" width="4rem" height="2rem" />
               <div v-else class="flex justify-evenly">
@@ -212,7 +212,8 @@ onUnmounted(() => {
             </template>
           </Column>
           <template #empty>
-            <div class="table-empty flex min-h-full flex-col items-center justify-center gap-2 px-4 py-10 text-center text-muted">
+            <div
+              class="table-empty flex min-h-full flex-col items-center justify-center gap-2 px-4 py-10 text-center text-muted">
               <i class="pi pi-inbox text-[1.75rem]" />
               <p class="m-0 font-semibold text-ink">{{ t('user.emptyTitle') }}</p>
               <p class="m-0">{{ t('user.emptyHint') }}</p>

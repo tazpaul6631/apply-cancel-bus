@@ -9,6 +9,19 @@ import {
   saveSession,
 } from '@/services/repositories/session'
 
+/** Local users (no API). Add entries here to allow more logins. */
+export const LOCAL_USERS = [
+  { username: 'R39557', password: 'R39557', name: 'Trương Tấn Thuận' },
+  { username: 'GS4825', password: 'GS4825', name: 'Bé vợ iuuuu' },
+] as const
+
+type LocalUser = (typeof LOCAL_USERS)[number]
+
+function findLocalUser(username: string, password: string): LocalUser | undefined {
+  const user = username.trim()
+  return LOCAL_USERS.find((u) => u.username === user && u.password === password)
+}
+
 function sessionFromUser(user: ViewValidateUser): Session | null {
   const email = user.email?.trim()
   if (!email) return null
@@ -53,6 +66,26 @@ export const useAuthStore = defineStore('auth', () => {
     return res
   }
 
+  /** Local hardcoded login (no API) — match against LOCAL_USERS. */
+  async function enterWithoutAuth(username: string, password: string): Promise<boolean> {
+    const local = findLocalUser(username, password)
+    if (!local) return false
+
+    const next: Session = {
+      email: local.username,
+      code: local.username,
+      name: local.name,
+      loggedInAt: Date.now(),
+      userId: `local-${local.username.toLowerCase()}`,
+      roleId: '00000000-0000-0000-0000-000000000000',
+    }
+    await saveSession(next)
+    session.value = next
+    unauthorized.value = false
+    countdown.value = 3
+    return true
+  }
+
   function beginUnauthorized() {
     if (unauthorized.value || !session.value) return
     unauthorized.value = true
@@ -84,6 +117,7 @@ export const useAuthStore = defineStore('auth', () => {
     isLoggedIn,
     load,
     login,
+    enterWithoutAuth,
     logout,
     beginUnauthorized,
     expireSession,
