@@ -15,6 +15,8 @@ export interface ExcelSheetData {
   headers: string[]
   rows: Record<string, string>[]
   sheetName: string
+  sheetNames: string[]
+  headerRow: number
 }
 
 export interface RenameMapBuildResult {
@@ -66,24 +68,81 @@ function cellToString(value: ExcelJS.CellValue): string {
   return String(value).trim()
 }
 
-export async function loadExcelFromFile(file: File): Promise<ExcelSheetData> {
-  const wb = new ExcelJS.Workbook()
-  await wb.xlsx.load(await file.arrayBuffer())
-  const sheet = wb.worksheets[0]
-  if (!sheet) throw new Error('NO_SHEET')
+const HEADER_HINT =
+  /^(mục|muc|stt|index|#|mã\s*nv|ma\s*nv|manv|employee|emp\s*code|code|id)$/i
+const HEADER_HINT_PARTIAL = /mục|muc|\bstt\b|index|mã\s*nv|ma\s*nv|manv|employee|emp\s*code/
 
-  const headerRow = sheet.getRow(1)
-  const headers: string[] = []
-  headerRow.eachCell({ includeEmpty: false }, (cell, colNumber) => {
+function readRowCells(sheet: ExcelJS.Worksheet, rowNumber: number): string[] {
+  const row = sheet.getRow(rowNumber)
+  const cells: string[] = []
+  row.eachCell({ includeEmpty: false }, (cell, colNumber) => {
     const name = cellToString(cell.value)
-    if (name) headers[colNumber - 1] = name
+    if (name) cells[colNumber - 1] = name
   })
+  return cells
+}
+
+/** Score a candidate header row. Title/merged rows (all cells identical) score -1. */
+export function scoreHeaderRow(cells: string[]): number {
+  const filled = cells.filter(Boolean)
+  if (filled.length < 2) return -1
+  const unique = new Set(filled.map((h) => h.toLowerCase()))
+  if (unique.size === 1) return -1
+
+  let score = filled.length
+  for (const h of filled) {
+    const lower = h.toLowerCase()
+    if (HEADER_HINT.test(h) || HEADER_HINT.test(lower)) score += 12
+    else if (HEADER_HINT_PARTIAL.test(lower)) score += 6
+  }
+  return score
+}
+
+export function findHeaderRowNumber(sheet: ExcelJS.Worksheet, maxScan = 10): number {
+  const limit = Math.min(maxScan, Math.max(sheet.rowCount || 1, 1))
+  let bestRow = 1
+  let bestScore = -1
+  for (let r = 1; r <= limit; r++) {
+    const score = scoreHeaderRow(readRowCells(sheet, r))
+    if (score > bestScore) {
+      bestScore = score
+      bestRow = r
+    }
+  }
+  return bestRow
+}
+
+export function scoreSheet(sheet: ExcelJS.Worksheet): { score: number; headerRow: number } {
+  const headerRow = findHeaderRowNumber(sheet)
+  const score = scoreHeaderRow(readRowCells(sheet, headerRow))
+  return { score, headerRow }
+}
+
+export function findBestSheet(wb: ExcelJS.Workbook): ExcelJS.Worksheet {
+  const sheets = wb.worksheets
+  if (!sheets.length) throw new Error('NO_SHEET')
+
+  let best = sheets[0]
+  let bestScore = -1
+  for (const sheet of sheets) {
+    const { score } = scoreSheet(sheet)
+    if (score > bestScore) {
+      bestScore = score
+      best = sheet
+    }
+  }
+  return best
+}
+
+function parseSheetData(sheet: ExcelJS.Worksheet, sheetNames: string[]): ExcelSheetData {
+  const headerRowNumber = findHeaderRowNumber(sheet)
+  const headers = readRowCells(sheet, headerRowNumber)
   const cleanHeaders = headers.filter(Boolean)
   if (!cleanHeaders.length) throw new Error('NO_HEADERS')
 
   const rows: Record<string, string>[] = []
   sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
-    if (rowNumber === 1) return
+    if (rowNumber <= headerRowNumber) return
     const record: Record<string, string> = {}
     let hasValue = false
     for (const header of cleanHeaders) {
@@ -95,7 +154,28 @@ export async function loadExcelFromFile(file: File): Promise<ExcelSheetData> {
     if (hasValue) rows.push(record)
   })
 
-  return { headers: cleanHeaders, rows, sheetName: sheet.name }
+  return {
+    headers: cleanHeaders,
+    rows,
+    sheetName: sheet.name,
+    sheetNames,
+    headerRow: headerRowNumber,
+  }
+}
+
+/** Load Excel; auto-picks best sheet unless `sheetName` is provided. */
+export async function loadExcelFromFile(file: File, sheetName?: string): Promise<ExcelSheetData> {
+  const wb = new ExcelJS.Workbook()
+  await wb.xlsx.load(await file.arrayBuffer())
+  if (!wb.worksheets.length) throw new Error('NO_SHEET')
+
+  const sheetNames = wb.worksheets.map((s) => s.name)
+  const sheet = sheetName
+    ? wb.worksheets.find((s) => s.name === sheetName)
+    : findBestSheet(wb)
+  if (!sheet) throw new Error('NO_SHEET')
+
+  return parseSheetData(sheet, sheetNames)
 }
 
 export function buildRenameMap(

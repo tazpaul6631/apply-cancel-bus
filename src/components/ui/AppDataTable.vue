@@ -5,9 +5,10 @@ defineOptions({ inheritAttrs: false })
 </script>
 
 <template>
-  <DataTable striped-rows row-hover v-bind="$attrs">
-    <template v-for="(_, name) in $slots" :key="name" #[name]="slotProps">
-      <slot :name="name" v-bind="slotProps ?? {}" />
+  <DataTable v-bind="$attrs">
+    <slot />
+    <template v-if="$slots.empty" #empty>
+      <slot name="empty" />
     </template>
   </DataTable>
 </template>

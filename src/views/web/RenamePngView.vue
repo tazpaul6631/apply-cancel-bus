@@ -23,11 +23,26 @@ const toast = useToast()
 
 const fsSupported = isDirectoryPickerSupported()
 
+type ColumnRole = 'index' | 'code'
+interface ColumnBinding {
+  id: string
+  role: ColumnRole
+  header: string | null
+}
+
+let bindingSeq = 0
+function nextBindingId() {
+  bindingSeq += 1
+  return `col-${bindingSeq}`
+}
+
+const excelFile = ref<File | null>(null)
 const excelFileName = ref('')
+const sheetName = ref('')
+const sheetNames = ref<string[]>([])
 const headers = ref<string[]>([])
 const rows = ref<Record<string, string>[]>([])
-const indexCol = ref<string | null>(null)
-const codeCol = ref<string | null>(null)
+const columnBindings = ref<ColumnBinding[]>([])
 
 const sourceDir = ref<FileSystemDirectoryHandle | null>(null)
 const sourceDirName = ref('')
@@ -42,6 +57,11 @@ const logs = ref<RenameLogEntry[]>([])
 const summary = ref<RenameSummary | null>(null)
 
 const columnOptions = computed(() => headers.value.map((h) => ({ label: h, value: h })))
+const sheetOptions = computed(() => sheetNames.value.map((s) => ({ label: s, value: s })))
+const indexCol = computed(() => columnBindings.value.find((b) => b.role === 'index')?.header ?? null)
+const codeCol = computed(() => columnBindings.value.find((b) => b.role === 'code')?.header ?? null)
+const hasCompareCol = computed(() => columnBindings.value.some((b) => b.role === 'code'))
+const hasRenameToCol = computed(() => columnBindings.value.some((b) => b.role === 'index'))
 const canPreview = computed(
   () => headers.value.length > 0 && indexCol.value && codeCol.value && sourceDir.value && !running.value,
 )
@@ -54,16 +74,33 @@ function pushLog(entry: RenameLogEntry) {
   logs.value.push(entry)
 }
 
-function guessColumns(cols: string[]) {
-  const lower = cols.map((c) => c.toLowerCase())
-  const indexHit =
-    cols.find((_, i) => /^(index|stt|id)$/i.test(lower[i])) ||
-    cols.find((_, i) => /index|stt/.test(lower[i]))
-  const codeHit =
-    cols.find((_, i) => /(manv|ma_nv|employee|emp|code|mã)/i.test(lower[i])) ||
-    cols.find((_, i) => /nv|ma/.test(lower[i]))
-  if (indexHit) indexCol.value = indexHit
-  if (codeHit) codeCol.value = codeHit
+function bindingLabel(binding: ColumnBinding) {
+  if (binding.role === 'code') return t('renamePng.compareCol')
+  return t('renamePng.renameToCol')
+}
+
+function applyExcelData(data: Awaited<ReturnType<typeof loadExcelFromFile>>, resetBindings: boolean) {
+  headers.value = data.headers
+  rows.value = data.rows
+  sheetName.value = data.sheetName
+  sheetNames.value = data.sheetNames
+  if (resetBindings) columnBindings.value = []
+  summary.value = null
+  logs.value = []
+}
+
+function addCompareCol() {
+  if (hasCompareCol.value) return
+  columnBindings.value.push({ id: nextBindingId(), role: 'code', header: null })
+}
+
+function addRenameToCol() {
+  if (hasRenameToCol.value) return
+  columnBindings.value.push({ id: nextBindingId(), role: 'index', header: null })
+}
+
+function removeColumnBinding(id: string) {
+  columnBindings.value = columnBindings.value.filter((b) => b.id !== id)
 }
 
 async function onExcelChange(event: Event) {
@@ -72,17 +109,16 @@ async function onExcelChange(event: Event) {
   if (!file) return
   try {
     const data = await loadExcelFromFile(file)
+    excelFile.value = file
     excelFileName.value = file.name
-    headers.value = data.headers
-    rows.value = data.rows
-    indexCol.value = null
-    codeCol.value = null
-    guessColumns(data.headers)
-    summary.value = null
-    logs.value = []
+    applyExcelData(data, true)
     toast.add({
       severity: 'success',
-      summary: t('renamePng.excelLoaded', { rows: data.rows.length, cols: data.headers.length }),
+      summary: t('renamePng.excelLoaded', {
+        rows: data.rows.length,
+        cols: data.headers.length,
+        sheet: data.sheetName,
+      }),
       life: 3000,
     })
   } catch (err) {
@@ -90,6 +126,26 @@ async function onExcelChange(event: Event) {
     toast.add({ severity: 'error', summary: t('renamePng.excelError', { error: msg }), life: 4000 })
   } finally {
     input.value = ''
+  }
+}
+
+async function onSheetChange(name: string | null) {
+  if (!excelFile.value || !name || name === sheetName.value) return
+  try {
+    const data = await loadExcelFromFile(excelFile.value, name)
+    applyExcelData(data, true)
+    toast.add({
+      severity: 'success',
+      summary: t('renamePng.excelLoaded', {
+        rows: data.rows.length,
+        cols: data.headers.length,
+        sheet: data.sheetName,
+      }),
+      life: 2500,
+    })
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    toast.add({ severity: 'error', summary: t('renamePng.excelError', { error: msg }), life: 4000 })
   }
 }
 
@@ -221,29 +277,65 @@ function logClass(level: RenameLogEntry['level']) {
       </span>
     </div>
 
-    <div v-if="headers.length" class="mt-4 grid gap-3 sm:grid-cols-2">
-      <div>
-        <label class="mb-1 block text-sm text-slate-600">{{ t('renamePng.indexCol') }}</label>
+    <div v-if="headers.length" class="mt-4 space-y-3">
+      <div v-if="sheetNames.length > 1" class="max-w-sm">
+        <label class="mb-1 block text-sm text-slate-600">{{ t('renamePng.sheetLabel') }}</label>
         <Select
-          v-model="indexCol"
-          :options="columnOptions"
+          :model-value="sheetName"
+          :options="sheetOptions"
           option-label="label"
           option-value="value"
-          :placeholder="t('renamePng.selectCol')"
           class="w-full"
-          editable
+          @update:model-value="onSheetChange"
         />
       </div>
-      <div>
-        <label class="mb-1 block text-sm text-slate-600">{{ t('renamePng.codeCol') }}</label>
-        <Select
-          v-model="codeCol"
-          :options="columnOptions"
-          option-label="label"
-          option-value="value"
-          :placeholder="t('renamePng.selectCol')"
-          class="w-full"
-          editable
+      <p v-else-if="sheetName" class="m-0 text-sm text-slate-500">
+        {{ t('renamePng.sheetLabel') }}: {{ sheetName }}
+      </p>
+
+      <div
+        v-for="binding in columnBindings"
+        :key="binding.id"
+        class="flex flex-wrap items-end gap-2"
+      >
+        <div class="min-w-[12rem] flex-1">
+          <label class="mb-1 block text-sm text-slate-600">{{ bindingLabel(binding) }}</label>
+          <Select
+            v-model="binding.header"
+            :options="columnOptions"
+            option-label="label"
+            option-value="value"
+            :placeholder="t('renamePng.selectCol')"
+            class="w-full"
+            editable
+          />
+        </div>
+        <Button
+          icon="pi pi-trash"
+          severity="danger"
+          text
+          rounded
+          :aria-label="t('renamePng.removeCol')"
+          @click="removeColumnBinding(binding.id)"
+        />
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <Button
+          :label="t('renamePng.addCompareCol')"
+          icon="pi pi-plus"
+          severity="secondary"
+          text
+          :disabled="hasCompareCol"
+          @click="addCompareCol"
+        />
+        <Button
+          :label="t('renamePng.addRenameToCol')"
+          icon="pi pi-plus"
+          severity="secondary"
+          text
+          :disabled="hasRenameToCol"
+          @click="addRenameToCol"
         />
       </div>
     </div>
