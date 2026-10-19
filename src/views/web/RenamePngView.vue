@@ -266,8 +266,7 @@ function logClass(level: RenameLogEntry['level']) {
       <label class="inline-flex cursor-pointer">
         <input type="file" accept=".xlsx,.xls" class="hidden" @change="onExcelChange" />
         <span
-          class="inline-flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 text-sm shadow-sm hover:bg-slate-50"
-        >
+          class="inline-flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 text-sm shadow-sm hover:bg-slate-50">
           <i class="pi pi-file-excel" />
           {{ t('renamePng.chooseExcel') }}
         </span>
@@ -280,63 +279,28 @@ function logClass(level: RenameLogEntry['level']) {
     <div v-if="headers.length" class="mt-4 space-y-3">
       <div v-if="sheetNames.length > 1" class="max-w-sm">
         <label class="mb-1 block text-sm text-slate-600">{{ t('renamePng.sheetLabel') }}</label>
-        <Select
-          :model-value="sheetName"
-          :options="sheetOptions"
-          option-label="label"
-          option-value="value"
-          class="w-full"
-          @update:model-value="onSheetChange"
-        />
+        <Select :model-value="sheetName" :options="sheetOptions" option-label="label" option-value="value"
+          class="w-full" @update:model-value="onSheetChange" />
       </div>
       <p v-else-if="sheetName" class="m-0 text-sm text-slate-500">
         {{ t('renamePng.sheetLabel') }}: {{ sheetName }}
       </p>
 
-      <div
-        v-for="binding in columnBindings"
-        :key="binding.id"
-        class="flex flex-wrap items-end gap-2"
-      >
+      <div v-for="binding in columnBindings" :key="binding.id" class="flex flex-wrap items-end gap-2">
         <div class="min-w-[12rem] flex-1">
           <label class="mb-1 block text-sm text-slate-600">{{ bindingLabel(binding) }}</label>
-          <Select
-            v-model="binding.header"
-            :options="columnOptions"
-            option-label="label"
-            option-value="value"
-            :placeholder="t('renamePng.selectCol')"
-            class="w-full"
-            editable
-          />
+          <Select v-model="binding.header" :options="columnOptions" option-label="label" option-value="value"
+            :placeholder="t('renamePng.selectCol')" class="w-full" editable />
         </div>
-        <Button
-          icon="pi pi-trash"
-          severity="danger"
-          text
-          rounded
-          :aria-label="t('renamePng.removeCol')"
-          @click="removeColumnBinding(binding.id)"
-        />
+        <Button icon="pi pi-trash" severity="danger" text rounded :aria-label="t('renamePng.removeCol')"
+          @click="removeColumnBinding(binding.id)" />
       </div>
 
       <div class="flex flex-wrap gap-2">
-        <Button
-          :label="t('renamePng.addCompareCol')"
-          icon="pi pi-plus"
-          severity="secondary"
-          text
-          :disabled="hasCompareCol"
-          @click="addCompareCol"
-        />
-        <Button
-          :label="t('renamePng.addRenameToCol')"
-          icon="pi pi-plus"
-          severity="secondary"
-          text
-          :disabled="hasRenameToCol"
-          @click="addRenameToCol"
-        />
+        <Button :label="t('renamePng.addCompareCol')" icon="pi pi-plus" severity="secondary" text
+          :disabled="hasCompareCol" @click="addCompareCol" />
+        <Button :label="t('renamePng.addRenameToCol')" icon="pi pi-plus" severity="secondary" text
+          :disabled="hasRenameToCol" @click="addRenameToCol" />
       </div>
     </div>
   </div>
@@ -344,12 +308,8 @@ function logClass(level: RenameLogEntry['level']) {
   <div class="mb-4 rounded-2xl border border-line bg-white p-4 shadow-panel">
     <h3 class="m-0 mb-3 text-base font-semibold">{{ t('renamePng.folderTitle') }}</h3>
     <div class="flex flex-wrap items-center gap-2">
-      <Button
-        :label="t('renamePng.chooseFolder')"
-        icon="pi pi-folder-open"
-        :disabled="!fsSupported || running"
-        @click="chooseSourceFolder"
-      />
+      <Button :label="t('renamePng.chooseFolder')" icon="pi pi-folder-open" :disabled="!fsSupported || running"
+        @click="chooseSourceFolder" />
       <span v-if="sourceDirName" class="text-sm text-slate-600">
         {{ sourceDirName }} · {{ t('renamePng.imageCount', { n: imageCount }) }}
       </span>
@@ -376,28 +336,12 @@ function logClass(level: RenameLogEntry['level']) {
     </label>
 
     <div class="flex flex-wrap gap-2">
-      <Button
-        :label="t('renamePng.preview')"
-        icon="pi pi-eye"
-        severity="secondary"
-        :disabled="!canPreview"
-        :loading="running && dryRun"
-        @click="runRename(true)"
-      />
-      <Button
-        :label="dryRun ? t('renamePng.runDry') : t('renamePng.run')"
-        icon="pi pi-play"
-        :disabled="!canRun"
-        :loading="running"
-        @click="runRename()"
-      />
-      <Button
-        :label="t('renamePng.exportLog')"
-        icon="pi pi-download"
-        severity="success"
-        :disabled="!logs.length"
-        @click="exportLog"
-      />
+      <Button :label="t('renamePng.preview')" icon="pi pi-eye" severity="secondary" :disabled="!canPreview"
+        :loading="running && dryRun" @click="runRename(true)" />
+      <Button :label="dryRun ? t('renamePng.runDry') : t('renamePng.run')" icon="pi pi-play" :disabled="!canRun"
+        :loading="running" @click="runRename()" />
+      <Button :label="t('renamePng.exportLog')" icon="pi pi-download" severity="success" :disabled="!logs.length"
+        @click="exportLog" />
     </div>
 
     <div v-if="running || progressTotal" class="mt-4">

@@ -42,6 +42,7 @@
     "pinia": "^3.0.3",
     "primeicons": "^7.0.0",
     "primevue": "^4.3.9",
+    "signature_pad": "^5.1.4",
     "sql.js": "^1.13.0",
     "tailwindcss": "^4.3.3",
     "vee-validate": "^4.15.1",

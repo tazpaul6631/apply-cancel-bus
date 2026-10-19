@@ -107,31 +107,38 @@ watch(() => route.fullPath, () => {
   closeSidebar()
 })
 
-const navGroups = computed(() => [
-  {
-    key: 'web',
-    label: t('nav.web'),
-    items: [
-      { to: '/', icon: 'pi pi-home', label: t('nav.dashboard') },
-      { to: '/users', icon: 'pi pi-users', label: t('nav.users') },
-      { to: '/scan', icon: 'pi pi-qrcode', label: t('nav.scan') },
-      { to: '/scale', icon: 'pi pi-sliders-h', label: t('nav.scale') },
-      { to: '/hardware', icon: 'pi pi-wifi', label: t('nav.hardware') },
-      { to: '/media', icon: 'pi pi-camera', label: t('nav.media') },
-      { to: '/sync', icon: 'pi pi-sync', label: t('nav.sync') },
-      { to: '/rename-png', icon: 'pi pi-images', label: t('nav.renamePng') },
-      { to: '/settings', icon: 'pi pi-cog', label: t('nav.settings') },
-    ],
-  },
-  {
-    key: 'app',
-    label: t('nav.app'),
-    items: [
-      { to: '/app/tablet', icon: 'pi pi-tablet', label: t('nav.tablet') },
-      { to: '/app/mobile', icon: 'pi pi-mobile', label: t('nav.mobile') },
-    ],
-  },
-])
+const navGroups = computed(() => {
+  const webItems = [
+    { to: '/', icon: 'pi pi-home', label: t('nav.dashboard') },
+    { to: '/users', icon: 'pi pi-users', label: t('nav.users') },
+    { to: '/scan', icon: 'pi pi-qrcode', label: t('nav.scan') },
+    { to: '/scale', icon: 'pi pi-sliders-h', label: t('nav.scale') },
+    { to: '/hardware', icon: 'pi pi-wifi', label: t('nav.hardware') },
+    { to: '/media', icon: 'pi pi-camera', label: t('nav.media') },
+    { to: '/sync', icon: 'pi pi-sync', label: t('nav.sync') },
+    { to: '/rename-png', icon: 'pi pi-images', label: t('nav.renamePng') },
+    { to: '/signature', icon: 'pi pi-car', label: t('nav.signature') },
+    ...( !platformIsNative.value && shell.value === 'web'
+      ? [{ to: '/shuttle-print', icon: 'pi pi-print', label: t('nav.shuttlePrint') }]
+      : []),
+    { to: '/settings', icon: 'pi pi-cog', label: t('nav.settings') },
+  ]
+  return [
+    {
+      key: 'web',
+      label: t('nav.web'),
+      items: webItems,
+    },
+    {
+      key: 'app',
+      label: t('nav.app'),
+      items: [
+        { to: '/app/tablet', icon: 'pi pi-tablet', label: t('nav.tablet') },
+        { to: '/app/mobile', icon: 'pi pi-mobile', label: t('nav.mobile') },
+      ],
+    },
+  ]
+})
 
 const title = computed(() =>
   navGroups.value.flatMap((group) => group.items).find((link) => link.to === route.path)?.label || t('app.name'),
