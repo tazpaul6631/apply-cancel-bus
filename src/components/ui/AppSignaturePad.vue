@@ -204,12 +204,12 @@ watch(
 
 .signature-wrap--fullscreen {
   width: 100%;
-  height: min(72vh, 100%);
-  min-height: 220px;
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 12rem;
   aspect-ratio: auto;
   max-height: none;
   border-radius: 8px;
-  flex: 1;
 }
 
 .signature-canvas {

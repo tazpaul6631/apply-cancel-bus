@@ -47,7 +47,7 @@ async function ensureGoogleScannerModule({
   })
 }
 
-export async function scanBarcodeNative(): Promise<ScanResult> {
+export async function scanBarcodeNative(options?: { barcodeOnly?: boolean }): Promise<ScanResult> {
   const ml = await loadMlKit()
   const { BarcodeScanner, BarcodeFormat } = ml
 
@@ -60,19 +60,21 @@ export async function scanBarcodeNative(): Promise<ScanResult> {
     await ensureGoogleScannerModule(ml)
   }
 
+  const formats = [
+    BarcodeFormat.Code128,
+    BarcodeFormat.Code39,
+    BarcodeFormat.Code93,
+    BarcodeFormat.Ean13,
+    BarcodeFormat.Ean8,
+    BarcodeFormat.UpcA,
+    BarcodeFormat.UpcE,
+  ]
+  if (!options?.barcodeOnly) {
+    formats.unshift(BarcodeFormat.QrCode, BarcodeFormat.DataMatrix, BarcodeFormat.Aztec)
+  }
+
   const { barcodes } = await BarcodeScanner.scan({
-    formats: [
-      BarcodeFormat.QrCode,
-      BarcodeFormat.Code128,
-      BarcodeFormat.Code39,
-      BarcodeFormat.Code93,
-      BarcodeFormat.Ean13,
-      BarcodeFormat.Ean8,
-      BarcodeFormat.UpcA,
-      BarcodeFormat.UpcE,
-      BarcodeFormat.DataMatrix,
-      BarcodeFormat.Aztec,
-    ],
+    formats,
     autoZoom: true,
   })
   const first = barcodes[0]
@@ -83,8 +85,8 @@ export async function scanBarcodeNative(): Promise<ScanResult> {
   return { value, format, kind }
 }
 
-export async function scanOnce(): Promise<ScanResult> {
-  if (isNative()) return scanBarcodeNative()
+export async function scanOnce(options?: { barcodeOnly?: boolean }): Promise<ScanResult> {
+  if (isNative()) return scanBarcodeNative(options)
   throw new Error(trError('useLiveScan'))
 }
 

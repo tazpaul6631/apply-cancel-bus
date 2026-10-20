@@ -21,6 +21,14 @@ export interface ShuttleEmployee {
   name: string
   dept: string
   route: string
+  /** Mock until the employee API returns this field. */
+  startDate: string
+  /** Mock until the employee API returns this field. Filled by user when cancelling. */
+  endDate: string
+  /** Mock until the employee API returns this field. */
+  plate: string
+  /** Mock until the employee API returns this field. Shown only when cancelling. */
+  cancelReason: string
 }
 
 export interface ShuttleAgreement {
@@ -31,25 +39,30 @@ export interface ShuttleAgreement {
   cardId: string
   dept: string
   route: string
+  startDate: string
+  endDate: string
+  plate: string
+  cancelReason: string
   agreed: true
   signedAt: string
   signaturePng: string
 }
 
 export const SHUTTLE_ROUTES = [
-  'Tuyến 1 - KCN → Nhà máy',
-  'Tuyến 2 - Trung tâm → Nhà máy',
-  'Tuyến 3 - Ký túc xá → Nhà máy',
-  'Tuyến 4 - Bến xe → Nhà máy',
+  'From PD to JHV',
+  'From Đồng Tháp to JHV factorty (Tiền Giang - Long An cũ)',
+  'From Dist.6 to JHV factory (Quận 6- JHV)',
+  'From Dist.7 to JHV factory (Quận 7 - JHV)',
+  'From Đồng Tháp to PD factorty (Tiền Giang - Long An cũ)',
 ] as const
 
 /** Mock employees resolvable from NFC/QR value (= cardId). */
 export const MOCK_EMPLOYEES: ShuttleEmployee[] = [
-  { cardId: 'A0001', name: 'Nguyễn Văn A', dept: 'Sản xuất 1', route: SHUTTLE_ROUTES[0] },
-  { cardId: 'A0002', name: 'Trần Thị B', dept: 'ADM Hành chánh', route: SHUTTLE_ROUTES[1] },
-  { cardId: 'Q38785', name: 'Huỳnh Tiến Lên', dept: 'GMO Nhà ăn', route: SHUTTLE_ROUTES[2] },
-  { cardId: 'R39557', name: 'Trương Tấn Thuận', dept: 'IT', route: SHUTTLE_ROUTES[0] },
-  { cardId: 'GS4825', name: 'Bé vợ iuuuu', dept: 'QC', route: SHUTTLE_ROUTES[3] },
+  { cardId: 'A0001', name: 'Nguyễn Văn A', dept: 'Sản xuất 1', route: SHUTTLE_ROUTES[0], startDate: '01/10/2026', endDate: '', plate: '51A-123.45', cancelReason: '' },
+  { cardId: 'A0002', name: 'Trần Thị B', dept: 'ADM Hành chánh', route: SHUTTLE_ROUTES[1], startDate: '15/09/2026', endDate: '', plate: '60B-678.90', cancelReason: '' },
+  { cardId: 'Q38785', name: 'Huỳnh Tiến Lên', dept: 'GMO Nhà ăn', route: SHUTTLE_ROUTES[2], startDate: '03/08/2026', endDate: '', plate: '43C-246.80', cancelReason: '' },
+  { cardId: 'R39557', name: 'Trương Tấn Thuận', dept: 'IT', route: SHUTTLE_ROUTES[0], startDate: '20/10/2026', endDate: '', plate: '51G-111.22', cancelReason: '' },
+  { cardId: 'GS4825', name: 'Bé vợ iuuuu', dept: 'QC', route: SHUTTLE_ROUTES[3], startDate: '12/07/2026', endDate: '', plate: '72A-999.01', cancelReason: '' },
 ]
 
 interface ShuttleState {
@@ -79,6 +92,7 @@ export const useShuttleStore = defineStore('shuttle', () => {
   const initial = loadState()
   const demands = ref<ShuttleDemand[]>(initial.demands)
   const agreements = ref<ShuttleAgreement[]>(initial.agreements)
+  const agreementMode = ref<ShuttleAgreementMode>('register')
 
   const agreementCount = computed(() => agreements.value.length)
 
@@ -133,6 +147,7 @@ export const useShuttleStore = defineStore('shuttle', () => {
   return {
     demands,
     agreements,
+    agreementMode,
     agreementCount,
     submitDemand,
     findByCardId,

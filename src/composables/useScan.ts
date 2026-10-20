@@ -1,7 +1,6 @@
 import { onUnmounted, ref } from 'vue'
 import { scanOnce, startLiveScan, stopLiveScan } from '@/adapters/barcode'
 import { startNfcScan, stopNfcScan } from '@/adapters/nfc'
-import { addScanLog } from '@/services/repositories/scans'
 import type { ScanResult } from '@/types'
 
 export function useScan() {
@@ -10,9 +9,8 @@ export function useScan() {
   const nfcOn = ref(false)
   const error = ref('')
 
-  async function remember(result: ScanResult) {
+  function remember(result: ScanResult) {
     last.value = result
-    await addScanLog({ kind: result.kind, value: result.value, format: result.format })
   }
 
   async function nativeScan() {

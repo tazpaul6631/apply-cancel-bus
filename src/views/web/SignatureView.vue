@@ -1,77 +1,79 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from 'primevue/usetoast'
 import Button from '@/components/ui/AppButton.vue'
 import InputText from '@/components/ui/AppInputText.vue'
-import Select from '@/components/ui/AppSelect.vue'
-import Message from '@/components/ui/AppMessage.vue'
-import Dialog from '@/components/ui/AppDialog.vue'
-import Checkbox from 'primevue/checkbox'
 import DatePicker from 'primevue/datepicker'
+import Textarea from 'primevue/textarea'
+import Dialog from '@/components/ui/AppDialog.vue'
 import FloatLabel from '@/components/ui/AppFloatLabel.vue'
 import AppSignaturePad from '@/components/ui/AppSignaturePad.vue'
-import { detectDeviceShell, hasWebNfc, type DeviceShell } from '@/adapters/platform'
+import { scanOnce } from '@/adapters/barcode'
+import { nfcStatus, openNfcSettings } from '@/adapters/nfc'
+import { isNative } from '@/adapters/platform'
 import { useScan } from '@/composables/useScan'
 import { lockLandscape, unlockOrientation } from '@/services/signature'
 import {
-  SHUTTLE_ROUTES,
   useShuttleStore,
   type ShuttleAgreementMode,
   type ShuttleEmployee,
 } from '@/stores/shuttle'
 import { formatDateTime } from '@/utils/format'
 
-type FlowStep = 'demand' | 'success' | 'scan' | 'choice' | 'agree'
+type FlowStep = 'choice' | 'identify' | 'agree'
+type IdentifyPanel = 'none' | 'barcode' | 'nfc' | 'input'
 
 const { t } = useI18n()
 const toast = useToast()
 const shuttle = useShuttleStore()
-const { last, nfcOn, liveScan, stopLive, startNfc, stopNfc } = useScan()
+const { last, nfcOn, stopLive, startNfc, stopNfc } = useScan()
 
-const shell = ref<DeviceShell>(detectDeviceShell())
-const step = ref<FlowStep>('demand')
+const step = ref<FlowStep>('choice')
 
-const preferAppUx = computed(() => shell.value === 'mobile')
-const formGridClass = computed(() =>
-  shell.value === 'mobile'
-    ? 'grid grid-cols-1 gap-3'
-    : 'grid grid-cols-2 gap-5',
-)
-
-// Demand form
-const dept = ref('')
-const fullName = ref('')
-const cardId = ref('')
-const route = ref<string | null>(null)
-const startDate = ref<Date | null>(null)
-const routeOptions = SHUTTLE_ROUTES.map((r) => ({ label: r, value: r }))
-
-// Scan / employee
 const manualCode = ref('')
 const scanned = ref<ShuttleEmployee | null>(null)
-const qrLive = ref(false)
-const lastDemandId = ref<string | undefined>()
+const identifyPanel = ref<IdentifyPanel>('none')
+const barcodeBusy = ref(false)
+const nfcDialog = ref(false)
+const inputDialog = ref(false)
+type NfcLink = 'checking' | 'connected' | 'off' | 'none'
+const nfcLink = ref<NfcLink>('checking')
 
-// Agreement
 const agreeMode = ref<ShuttleAgreementMode>('register')
-const agreed = ref(false)
+const cancelErrors = reactive({ endDate: '', cancelReason: '' })
+const agreementDateValue = ref<Date | null>(null)
+
+function parseShuttleDate(value: string): Date | null {
+  const match = value.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
+  if (!match) return null
+  const day = Number(match[1])
+  const month = Number(match[2])
+  const year = Number(match[3])
+  const date = new Date(year, month - 1, day)
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null
+  return date
+}
+
+function formatShuttleDate(date: Date): string {
+  const day = String(date.getDate()).padStart(2, '0')
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  return `${day}/${month}/${date.getFullYear()}`
+}
 const signature = ref('')
 const signedAt = ref(new Date())
 const signDialog = ref(false)
 const dialogPadRef = ref<InstanceType<typeof AppSignaturePad> | null>(null)
-const inlinePadRef = ref<InstanceType<typeof AppSignaturePad> | null>(null)
+const agreeScrollRef = ref<HTMLElement | null>(null)
 
 const stepIndex = computed(() => {
-  const order: FlowStep[] = ['demand', 'success', 'scan', 'choice', 'agree']
+  const order: FlowStep[] = ['choice', 'identify', 'agree']
   return order.indexOf(step.value)
 })
 
 const stepLabels = computed(() => [
-  t('shuttle.stepDemand'),
-  t('shuttle.stepSuccess'),
-  t('shuttle.stepScan'),
   t('shuttle.stepChoice'),
+  t('shuttle.stepScan'),
   t('shuttle.stepAgree'),
 ])
 
@@ -79,39 +81,57 @@ const stepCount = computed(() => stepLabels.value.length)
 const stepProgressPct = computed(() => ((stepIndex.value + 1) / stepCount.value) * 100)
 const currentStepLabel = computed(() => stepLabels.value[stepIndex.value] ?? '')
 
-function refreshShell() {
-  shell.value = detectDeviceShell()
-}
+const agreeTitle = computed(() => {
+  const raw = agreeMode.value === 'register' ? t('shuttle.agreeTitleRegister') : t('shuttle.agreeTitleCancel')
+  const match = raw.match(/^(.*?)(\s*[(（].*[)）])\s*$/)
+  if (!match) return { main: raw, note: '' }
+  return { main: match[1].trimEnd(), note: match[2].trim() }
+})
 
 function resetAgreementFields() {
-  agreed.value = false
   signature.value = ''
   signedAt.value = new Date()
-  inlinePadRef.value?.clear()
   dialogPadRef.value?.clear()
 }
 
-function submitDemand() {
-  if (!dept.value.trim() || !fullName.value.trim() || !cardId.value.trim() || !route.value || !startDate.value) {
-    toast.add({ severity: 'warn', summary: t('shuttle.demandRequired'), life: 3000 })
-    return
+async function stopIdentifyHardware() {
+  await stopNfc()
+  await stopLive()
+}
+
+function chooseMode(mode: ShuttleAgreementMode) {
+  agreeMode.value = mode
+  shuttle.agreementMode = mode
+  resetAgreementFields()
+  scanned.value = null
+  cancelErrors.endDate = ''
+  cancelErrors.cancelReason = ''
+  agreementDateValue.value = null
+  manualCode.value = ''
+  identifyPanel.value = 'none'
+  nfcDialog.value = false
+  inputDialog.value = false
+  void stopIdentifyHardware()
+  step.value = 'identify'
+}
+
+async function openAgreement(emp: ShuttleEmployee) {
+  scanned.value = {
+    ...emp,
+    endDate: '',
+    cancelReason: agreeMode.value === 'cancel' ? '' : emp.cancelReason,
   }
-  const row = shuttle.submitDemand({
-    dept: dept.value.trim(),
-    name: fullName.value.trim(),
-    cardId: cardId.value.trim(),
-    route: route.value,
-    startDate: startDate.value.toISOString().slice(0, 10),
-  })
-  lastDemandId.value = row.id
-  step.value = 'success'
+  agreementDateValue.value =
+    agreeMode.value === 'cancel' ? null : parseShuttleDate(emp.startDate)
+  await stopIdentifyHardware()
+  nfcDialog.value = false
+  inputDialog.value = false
+  identifyPanel.value = 'none'
+  resetAgreementFields()
+  step.value = 'agree'
 }
 
-function goScan() {
-  step.value = 'scan'
-}
-
-function resolveEmployee(code: string) {
+async function resolveEmployee(code: string) {
   const emp = shuttle.findByCardId(code)
   if (!emp) {
     toast.add({
@@ -121,26 +141,79 @@ function resolveEmployee(code: string) {
     })
     return
   }
-  scanned.value = emp
-  void stopNfc()
-  void stopLive()
-  qrLive.value = false
-  step.value = 'choice'
+  await openAgreement(emp)
+}
+
+function employeeFromNfc(code: string): ShuttleEmployee {
+  return {
+    cardId: code.trim(),
+    name: '',
+    dept: '',
+    route: '',
+    startDate: '',
+    endDate: '',
+    plate: '',
+    cancelReason: '',
+  }
 }
 
 function applyManualScan() {
   if (!manualCode.value.trim()) return
-  resolveEmployee(manualCode.value.trim())
+  void resolveEmployee(manualCode.value.trim())
 }
 
-async function toggleNfc() {
-  if (nfcOn.value) {
-    await stopNfc()
+function isScanCanceled(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err)
+  return /cancel/i.test(message)
+}
+
+async function toggleBarcodePanel() {
+  if (barcodeBusy.value) return
+  nfcDialog.value = false
+  inputDialog.value = false
+  await stopIdentifyHardware()
+  if (!isNative()) {
+    identifyPanel.value = 'none'
+    toast.add({ severity: 'warn', summary: t('shuttle.barcodeNativeOnly'), life: 3500 })
     return
   }
+  identifyPanel.value = 'barcode'
+  barcodeBusy.value = true
   try {
-    await startNfc()
+    const result = await scanOnce({ barcodeOnly: true })
+    await resolveEmployee(result.value)
   } catch (err) {
+    if (!isScanCanceled(err)) {
+      toast.add({
+        severity: 'warn',
+        summary: err instanceof Error ? err.message : String(err),
+        life: 3500,
+      })
+    }
+  } finally {
+    barcodeBusy.value = false
+    if (step.value === 'identify' && identifyPanel.value === 'barcode') {
+      identifyPanel.value = 'none'
+    }
+  }
+}
+
+async function refreshNfcLink() {
+  nfcLink.value = 'checking'
+  try {
+    const status = await nfcStatus()
+    if (status === 'NO_NFC') {
+      nfcLink.value = 'none'
+      return
+    }
+    if (status !== 'NFC_OK') {
+      nfcLink.value = 'off'
+      return
+    }
+    if (!nfcOn.value) await startNfc()
+    nfcLink.value = nfcOn.value ? 'connected' : 'off'
+  } catch (err) {
+    nfcLink.value = 'off'
     toast.add({
       severity: 'warn',
       summary: err instanceof Error ? err.message : String(err),
@@ -149,40 +222,112 @@ async function toggleNfc() {
   }
 }
 
-async function toggleQr() {
-  if (qrLive.value) {
-    await stopLive()
-    qrLive.value = false
+async function toggleNfcPanel() {
+  if (nfcDialog.value) {
+    nfcDialog.value = false
+    identifyPanel.value = 'none'
+    await stopNfc()
     return
   }
-  qrLive.value = true
-  await liveScan('shuttle-qr', () => {
-    if (last.value?.value) resolveEmployee(last.value.value)
-  })
+  inputDialog.value = false
+  await stopLive()
+  try {
+    const status = await nfcStatus()
+    if (status !== 'NFC_OK' && status !== 'NO_NFC') {
+      identifyPanel.value = 'none'
+      await openNfcSettings()
+      return
+    }
+  } catch (err) {
+    toast.add({
+      severity: 'warn',
+      summary: err instanceof Error ? err.message : String(err),
+      life: 3500,
+    })
+    return
+  }
+  identifyPanel.value = 'nfc'
+  nfcDialog.value = true
+  await refreshNfcLink()
 }
 
-watch(last, (v) => {
-  if (step.value === 'scan' && v?.value) resolveEmployee(v.value)
+function toggleInputPanel() {
+  if (inputDialog.value) {
+    inputDialog.value = false
+    if (identifyPanel.value === 'input') identifyPanel.value = 'none'
+    return
+  }
+  nfcDialog.value = false
+  void stopIdentifyHardware()
+  identifyPanel.value = 'input'
+  inputDialog.value = true
+}
+
+async function onNfcDialogHide() {
+  if (identifyPanel.value === 'nfc') identifyPanel.value = 'none'
+  await stopNfc()
+}
+
+function onInputDialogHide() {
+  if (identifyPanel.value === 'input') identifyPanel.value = 'none'
+}
+
+async function toggleNfcListening() {
+  if (nfcOn.value) {
+    await stopNfc()
+    nfcLink.value = nfcLink.value === 'none' ? 'none' : 'off'
+    return
+  }
+  await refreshNfcLink()
+}
+
+const nfcLinkTitle = computed(() => {
+  if (nfcLink.value === 'connected') return t('shuttle.nfcConnected')
+  if (nfcLink.value === 'none') return t('shuttle.nfcNone')
+  if (nfcLink.value === 'checking') return t('shuttle.nfcChecking')
+  return t('shuttle.nfcOff')
 })
 
-function chooseMode(mode: ShuttleAgreementMode) {
-  agreeMode.value = mode
-  resetAgreementFields()
-  if (scanned.value) {
-    // Prefill from scan; prefer demand route/dept if same card
-    const demand = shuttle.latestDemandForCard(scanned.value.cardId)
-    if (demand) {
-      scanned.value = {
-        ...scanned.value,
-        dept: demand.dept || scanned.value.dept,
-        route: demand.route || scanned.value.route,
-        name: demand.name || scanned.value.name,
-      }
-      lastDemandId.value = demand.id
-    }
+const nfcLinkIcon = computed(() => {
+  if (nfcLink.value === 'connected') return 'pi pi-check-circle'
+  if (nfcLink.value === 'checking') return 'pi pi-spinner pi-spin'
+  if (nfcLink.value === 'none') return 'pi pi-ban'
+  return 'pi pi-times-circle'
+})
+
+watch(last, (v) => {
+  if (step.value !== 'identify' || !v?.value) return
+  if (v.kind === 'nfc') {
+    void openAgreement(employeeFromNfc(v.value))
+    return
   }
-  step.value = 'agree'
-}
+  void resolveEmployee(v.value)
+})
+
+watch(nfcOn, (on) => {
+  if (!nfcDialog.value || nfcLink.value === 'none' || nfcLink.value === 'checking') return
+  nfcLink.value = on ? 'connected' : 'off'
+})
+
+watch(
+  () =>
+    agreeMode.value === 'cancel'
+      ? (scanned.value?.endDate ?? '')
+      : (scanned.value?.startDate ?? ''),
+  (value) => {
+    const next = parseShuttleDate(value)
+    const current = agreementDateValue.value
+    if (!next && !current) return
+    if (next && current && formatShuttleDate(next) === formatShuttleDate(current)) return
+    agreementDateValue.value = next
+  },
+)
+
+watch(agreementDateValue, (date) => {
+  if (!scanned.value || agreeMode.value !== 'cancel') return
+  scanned.value.endDate = date ? formatShuttleDate(date) : ''
+  cancelErrors.endDate = ''
+})
 
 function openSignDialog() {
   signDialog.value = true
@@ -210,42 +355,54 @@ async function confirmDialogSign() {
     return
   }
   signature.value = dataUrl
+  signedAt.value = new Date()
   closeSignDialog()
+  await nextTick()
+  agreeScrollRef.value?.scrollTo({ top: agreeScrollRef.value.scrollHeight, behavior: 'smooth' })
 }
 
 function submitAgreement() {
   if (!scanned.value) return
-  if (!agreed.value) {
-    toast.add({ severity: 'warn', summary: t('shuttle.needAgree'), life: 2500 })
-    return
+  if (agreeMode.value === 'cancel') {
+    const endDate = scanned.value.endDate.trim()
+    const cancelReason = scanned.value.cancelReason.trim()
+    cancelErrors.endDate = endDate ? '' : t('shuttle.cancelDateRequired')
+    cancelErrors.cancelReason = cancelReason ? '' : t('shuttle.cancelReasonRequired')
+    if (!endDate || !cancelReason) {
+      toast.add({ severity: 'warn', summary: t('shuttle.demandRequired'), life: 2500 })
+      agreeScrollRef.value?.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+    scanned.value.endDate = endDate
+    scanned.value.cancelReason = cancelReason
   }
   if (!signature.value) {
     toast.add({ severity: 'warn', summary: t('shuttle.needSign'), life: 2500 })
     return
   }
   shuttle.submitAgreement({
-    demandId: lastDemandId.value,
     mode: agreeMode.value,
     name: scanned.value.name,
     cardId: scanned.value.cardId,
     dept: scanned.value.dept,
     route: scanned.value.route,
+    startDate: scanned.value.startDate,
+    endDate: agreeMode.value === 'cancel' ? scanned.value.endDate : '',
+    plate: scanned.value.plate,
+    cancelReason: agreeMode.value === 'cancel' ? scanned.value.cancelReason : '',
     signaturePng: signature.value,
     signedAt: signedAt.value.toISOString(),
   })
   toast.add({ severity: 'success', summary: t('shuttle.agreeSaved'), life: 2500 })
-  step.value = 'demand'
   scanned.value = null
   resetAgreementFields()
+  identifyPanel.value = 'none'
+  agreeMode.value = 'register'
+  shuttle.agreementMode = 'register'
+  step.value = 'choice'
 }
 
-onMounted(() => {
-  refreshShell()
-  window.addEventListener('resize', refreshShell)
-})
-
 onUnmounted(() => {
-  window.removeEventListener('resize', refreshShell)
   void unlockOrientation()
   void stopNfc()
   void stopLive()
@@ -253,26 +410,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="shuttle-page mb-2.5">
-    <!-- Web / tablet: full stepper -->
-    <ol v-if="!preferAppUx" class="shuttle-steps" aria-label="steps">
-      <li v-for="(label, i) in stepLabels" :key="label" class="shuttle-steps__item" :class="{
-        'shuttle-steps__item--done': i < stepIndex,
-        'shuttle-steps__item--current': i === stepIndex,
-        'shuttle-steps__item--upcoming': i > stepIndex,
-      }">
-        <div class="shuttle-steps__node">
-          <span class="shuttle-steps__dot">
-            <i v-if="i < stepIndex" class="pi pi-check" />
-            <template v-else>{{ i + 1 }}</template>
-          </span>
-          <span class="shuttle-steps__label">{{ label }}</span>
-        </div>
-      </li>
-    </ol>
-
-    <!-- Mobile: compact progress -->
-    <div v-else class="shuttle-steps-mobile mb-3">
+  <div class="shuttle-page" :class="step === 'agree' ? 'page-fill' : 'mb-2.5'">
+    <div class="shuttle-steps-mobile mb-3 shrink-0">
       <div class="shuttle-steps-mobile__row">
         <span class="shuttle-steps-mobile__progress-text">
           {{ t('shuttle.stepProgress', { current: stepIndex + 1, total: stepCount }) }}
@@ -284,253 +423,157 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- 1 Demand -->
-    <div v-if="step === 'demand'" class="rounded-2xl border border-line bg-white p-4 shadow-panel">
-      <div class="mb-4 rounded-xl border border-line bg-slate-50 p-3 text-sm">
-        <p class="m-0 mb-2 text-sm leading-relaxed text-slate-600">
-          <span class="font-semibold text-slate-900">{{ t('shuttle.noteTitle') }}:</span>
-          {{ ' ' }}{{ t('shuttle.noteBody') }}
-        </p>
-        <ul class="m-0 pl-4 text-slate-600">
-          <li>
-            <i18n-t keypath="shuttle.noteBullet1" tag="span">
-              <template #willRide>
-                <strong>{{ t('shuttle.willRideYes') }}</strong>
-              </template>
-            </i18n-t>
-          </li>
-        </ul>
+    <!-- 1 Choice -->
+    <div v-if="step === 'choice'" class="choice-hero rounded-2xl border border-line bg-white p-3 shadow-panel sm:p-5">
+      <h3 class="choice-hero__title">{{ t('shuttle.choiceTitle') }}</h3>
+      <p class="choice-hero__hint">{{ t('shuttle.choicePickHint') }}</p>
+      <div class="choice-hero__actions">
+        <button type="button" class="choice-card choice-card--register" @click="chooseMode('register')">
+          <span class="choice-card__icon"><i class="pi pi-file-edit" style="font-size: 2.25rem;" /></span>
+          <span class="choice-card__label">{{ t('shuttle.btnRegister') }}</span>
+          <span class="choice-card__sub">{{ t('shuttle.choiceRegisterSub') }}</span>
+        </button>
+        <button type="button" class="choice-card choice-card--cancel" @click="chooseMode('cancel')">
+          <span class="choice-card__icon"><i class="pi pi-file-edit" style="font-size: 2.25rem;" /></span>
+          <span class="choice-card__label">{{ t('shuttle.btnCancelReg') }}</span>
+          <span class="choice-card__sub">{{ t('shuttle.choiceCancelSub') }}</span>
+        </button>
       </div>
-
-      <div :class="formGridClass">
-        <div>
-          <FloatLabel>
-            <InputText v-model="dept" class="w-full" :placeholder="t('shuttle.deptPh')" />
-            <label for="dept">{{ t('shuttle.dept') }}</label>
-          </FloatLabel>
-        </div>
-        <div>
-          <FloatLabel>
-            <InputText v-model="fullName" class="w-full" :placeholder="t('shuttle.fullNamePh')" />
-            <label for="fullName">{{ t('shuttle.fullName') }}</label>
-          </FloatLabel>
-        </div>
-        <div>
-          <FloatLabel>
-            <InputText v-model="cardId" class="w-full" :placeholder="t('shuttle.cardIdPh')" />
-            <label for="cardId">{{ t('shuttle.cardId') }}</label>
-          </FloatLabel>
-        </div>
-        <div>
-          <FloatLabel>
-            <Select v-model="route" :options="routeOptions" option-label="label" option-value="value" editable
-              class="w-full" :placeholder="t('shuttle.routePh')" />
-            <label for="route">{{ t('shuttle.route') }}</label>
-          </FloatLabel>
-        </div>
-        <div>
-          <FloatLabel>
-            <InputText :model-value="t('shuttle.willRideYes')" readonly class="w-full"
-              :placeholder="t('shuttle.willRide')" disabled />
-            <label for="willRide">{{ t('shuttle.willRide') }}</label>
-          </FloatLabel>
-        </div>
-        <div>
-          <FloatLabel>
-            <DatePicker v-model="startDate" date-format="dd/mm/yy" show-icon class="w-full" />
-            <label for="startDate">{{ t('shuttle.startDate') }}</label>
-          </FloatLabel>
-        </div>
-      </div>
-
-      <Button class="mt-4 w-full sm:w-auto" :label="t('shuttle.submitDemand')" icon="pi pi-send" :ripple="false"
-        @click="submitDemand" />
     </div>
 
-    <!-- 2 Success -->
-    <div v-else-if="step === 'success'"
-      class="flex flex-col items-center rounded-2xl border border-line bg-white p-6 text-center shadow-panel">
-      <div class="mb-3 grid size-16 place-items-center rounded-full bg-sky-600 text-3xl text-white">
-        <i class="pi pi-check" />
-      </div>
-      <h3 class="m-0 mb-3 text-xl font-semibold">{{ t('shuttle.successTitle') }}</h3>
-      <div class="mb-4 max-w-lg rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-        {{ t('shuttle.successBody') }}
-      </div>
-      <Button :label="preferAppUx ? t('shuttle.continueQr') : t('shuttle.continueNfc')" icon="pi pi-arrow-right"
-        :ripple="false" @click="goScan" />
-    </div>
+    <!-- 2 Identify -->
+    <div v-else-if="step === 'identify'" class="rounded-2xl border border-line bg-white p-4 shadow-panel sm:p-6">
+      <h3 class="m-0 mb-1 text-lg font-semibold">{{ t('shuttle.scanTitle') }}</h3>
+      <p class="mt-0 mb-4 text-sm text-slate-500">{{ t('shuttle.identifyHint') }}</p>
 
-    <!-- 3 Scan -->
-    <div v-else-if="step === 'scan'" class="rounded-2xl border border-line bg-white p-4 shadow-panel">
-      <h3 class="m-0 mb-2 text-lg font-semibold">{{ t('shuttle.scanTitle') }}</h3>
-      <p class="mt-0 mb-3 text-sm text-slate-500">
-        {{ preferAppUx ? t('shuttle.scanQrHint') : t('shuttle.scanNfcHint') }}
-      </p>
-      <Message severity="info" class="mb-3">{{ t('shuttle.mockHint') }}</Message>
+      <div class="identify-grid">
+        <button type="button" class="identify-card" :class="{ 'identify-card--active': barcodeBusy }"
+          :disabled="barcodeBusy" @click="toggleBarcodePanel">
+          <i class="pi pi-barcode identify-card__icon" />
+          <span class="identify-card__title">{{ t('shuttle.identifyBarcode') }}</span>
+          <span class="identify-card__sub">{{ t('shuttle.identifyBarcodeSub') }}</span>
+        </button>
 
-      <div v-if="!preferAppUx" class="mb-3 flex flex-wrap gap-2">
-        <Button :label="nfcOn ? t('shuttle.stopNfc') : t('shuttle.startNfc')"
-          :icon="nfcOn ? 'pi pi-stop' : 'pi pi-wifi'" :disabled="!hasWebNfc()" :ripple="false" @click="toggleNfc" />
-      </div>
-      <div v-else class="mb-3">
-        <div id="shuttle-qr" class="mb-2 min-h-48 overflow-hidden rounded-xl border border-line bg-black" />
-        <Button :label="qrLive ? t('shuttle.stopQr') : t('shuttle.startQr')"
-          :icon="qrLive ? 'pi pi-stop' : 'pi pi-camera'" :ripple="false" @click="toggleQr" />
+        <button type="button" class="identify-card" :class="{ 'identify-card--active': nfcDialog }"
+          @click="toggleNfcPanel">
+          <i class="pi pi-wifi identify-card__icon" />
+          <span class="identify-card__title">{{ t('shuttle.identifyNfc') }}</span>
+          <span class="identify-card__sub">{{ nfcDialog ? t('shuttle.stopNfc') : t('shuttle.identifyNfcSub') }}</span>
+        </button>
+
+        <button type="button" class="identify-card" :class="{ 'identify-card--active': inputDialog }"
+          @click="toggleInputPanel">
+          <i class="pi pi-id-card identify-card__icon" />
+          <span class="identify-card__title">{{ t('shuttle.identifyInput') }}</span>
+          <span class="identify-card__sub">{{ t('shuttle.identifyInputSub') }}</span>
+        </button>
       </div>
 
-      <div class="mt-4 flex flex-wrap items-end gap-2">
-        <div class="min-w-[12rem] flex-1">
-          <FloatLabel>
-            <InputText v-model="manualCode" class="w-full" :placeholder="t('shuttle.scanManualPh')"
+      <Dialog v-model:visible="nfcDialog" :header="t('shuttle.identifyNfc')" dismissable-mask class="identify-dialog"
+        :pt="{ root: { class: 'identify-dialog-root' }, mask: { class: 'identify-dialog-mask' } }"
+        @hide="onNfcDialogHide">
+        <div class="nfc-link" :class="`nfc-link--${nfcLink}`" role="status">
+          <i :class="nfcLinkIcon" />
+          <strong>{{ nfcLinkTitle }}</strong>
+        </div>
+        <p class="nfc-link__hint">{{ t('shuttle.scanNfcHint') }}</p>
+        <div class="nfc-link__actions">
+          <Button :label="nfcOn ? t('shuttle.stopNfc') : t('shuttle.startNfc')"
+            :icon="nfcOn ? 'pi pi-stop' : 'pi pi-wifi'" :disabled="nfcLink === 'none' || nfcLink === 'checking'"
+            :ripple="false" @click="toggleNfcListening" size="large" />
+        </div>
+      </Dialog>
+
+      <Dialog v-model:visible="inputDialog" :header="t('shuttle.inputDialogTitle')" dismissable-mask
+        class="identify-dialog"
+        :pt="{ root: { class: 'identify-dialog-root' }, mask: { class: 'identify-dialog-mask' } }"
+        @hide="onInputDialogHide">
+        <div class="mt-2 mb-4">
+          <FloatLabel class="w-full">
+            <InputText id="manualCode" v-model="manualCode" class="w-full" :placeholder="t('shuttle.scanManualPh')"
               @keydown.enter="applyManualScan" />
             <label for="manualCode">{{ t('shuttle.scanManual') }}</label>
           </FloatLabel>
         </div>
-        <Button :label="t('shuttle.scanApply')" icon="pi pi-check" :ripple="false" @click="applyManualScan" />
-      </div>
+        <Button class="w-full" :label="t('shuttle.scanApply')" icon="pi pi-check" :ripple="false"
+          @click="applyManualScan" size="large" />
+      </Dialog>
     </div>
 
-    <!-- 4 Choice -->
-    <div v-else-if="step === 'choice'" class="rounded-2xl border border-line bg-white p-6 shadow-panel">
-      <h3 class="m-0 mb-2 text-lg font-semibold">{{ t('shuttle.choiceTitle') }}</h3>
-      <p v-if="scanned" class="mt-0 mb-4 text-slate-600">
-        {{ t('shuttle.choiceHint', { name: scanned.name, cardId: scanned.cardId }) }}
-      </p>
-      <div class="flex flex-col gap-3 sm:flex-row">
-        <Button class="flex-1" :label="t('shuttle.btnRegister')" icon="pi pi-check" :ripple="false"
-          @click="chooseMode('register')" />
-        <Button class="flex-1" :label="t('shuttle.btnCancelReg')" icon="pi pi-times" severity="secondary"
-          :ripple="false" @click="chooseMode('cancel')" />
-      </div>
-    </div>
-
-    <!-- 5 Agreement -->
-    <div v-else-if="step === 'agree' && scanned" class="rounded-2xl border border-line bg-white p-4 shadow-panel"
-      :class="!preferAppUx ? 'agree-split' : undefined">
-      <!-- Web / tablet: 2 columns -->
-      <template v-if="!preferAppUx">
-        <div class="agree-split__grid">
-          <div class="agree-split__info min-w-0 space-y-3">
-            <h3 class="m-0 text-lg font-semibold leading-snug">
-              {{ agreeMode === 'register' ? t('shuttle.agreeTitleRegister') : t('shuttle.agreeTitleCancel') }}
-            </h3>
-            <p class="m-0 mb-4 text-sm font-semibold">{{ t('shuttle.infoSection') }}</p>
-            <div class="grid grid-cols-1 gap-5">
-              <div>
-                <FloatLabel>
-                  <InputText :model-value="scanned.name" class="w-full" readonly disabled />
-                  <label for="fullName">{{ t('shuttle.fullName') }}</label>
-                </FloatLabel>
-              </div>
-              <div>
-                <FloatLabel>
-                  <InputText :model-value="scanned.cardId" class="w-full" readonly disabled />
-                  <label for="cardId">{{ t('shuttle.cardId') }}</label>
-                </FloatLabel>
-              </div>
-              <div>
-                <FloatLabel>
-                  <InputText :model-value="scanned.dept" class="w-full" readonly disabled />
-                  <label for="dept">{{ t('shuttle.dept') }}</label>
-                </FloatLabel>
-              </div>
-              <div>
-                <FloatLabel>
-                  <InputText :model-value="scanned.route" class="w-full" readonly disabled />
-                  <label for="route">{{ t('shuttle.route') }}</label>
-                </FloatLabel>
-              </div>
-            </div>
-            <div class="space-y-2 text-sm text-slate-700">
-              <template v-if="agreeMode === 'register'">
-                <p class="m-0 mb-2 text-sm font-semibold text-slate-900">{{ t('shuttle.termsRegisterHeading') }}</p>
-                <div class="rounded-xl border border-line bg-slate-50 p-2.5">
-                  <p class="mt-0 mb-2 font-semibold">{{ t('shuttle.termsRegisterTitle') }}</p>
-                  <i18n-t keypath="shuttle.termsRegister" tag="p" class="m-0 leading-snug">
-                    <template #amount>
-                      <strong>{{ t('shuttle.termsRegisterAmount') }}</strong>
-                    </template>
-                    <template #trips>
-                      <strong>{{ t('shuttle.termsRegisterTrips') }}</strong>
-                    </template>
-                  </i18n-t>
-                  <p class="mb-0 mt-2">{{ t('shuttle.termsApproved') }}</p>
-                </div>
-              </template>
-              <div v-else class="rounded-xl border border-line bg-slate-50 p-2.5">
-                {{ t('shuttle.termsCancel') }}
-              </div>
-            </div>
-            <label class="flex items-center gap-2 text-sm mb-4">
-              <Checkbox v-model="agreed" :binary="true" />
-              {{ t('shuttle.agreeCheck') }}
-            </label>
-            <div>
-              <FloatLabel>
-                <InputText :model-value="formatDateTime(signedAt.toISOString())" class="w-full" readonly disabled />
-                <label for="signedAt">{{ t('shuttle.signedAt') }}</label>
-              </FloatLabel>
-            </div>
-          </div>
-
-          <div class="agree-split__sign flex min-h-0 min-w-0 flex-col gap-2">
-            <p class="m-0 text-sm font-medium">{{ t('shuttle.signLabel') }}</p>
-            <div class="agree-split__pad min-h-0 flex-1">
-              <AppSignaturePad ref="inlinePadRef" v-model="signature" landscape fullscreen :show-actions="false"
-                :compact-preview="true" />
-            </div>
-            <div class="flex flex-wrap justify-end gap-2 pt-1">
-              <Button :label="t('shuttle.clearSign')" icon="pi pi-trash" severity="secondary" :ripple="false"
-                @click="inlinePadRef?.clear()" />
-              <Button v-if="!signature" :label="t('shuttle.confirmSign')" icon="pi pi-check" :ripple="false"
-                @click="inlinePadRef?.save()" />
-              <Button v-if="signature" :label="t('shuttle.submitAgree')" icon="pi pi-check" :ripple="false"
-                @click="submitAgreement" />
-            </div>
-          </div>
-        </div>
-      </template>
-
-      <!-- App / mobile: stacked + tap-to-sign -->
-      <template v-else>
-        <h3 class="m-0 mb-3 text-lg font-semibold">
-          {{ agreeMode === 'register' ? t('shuttle.agreeTitleRegister') : t('shuttle.agreeTitleCancel') }}
+    <!-- 3 Agree -->
+    <div v-else-if="step === 'agree' && scanned"
+      class="agree-sheet rounded-2xl border border-line bg-white shadow-panel">
+      <div ref="agreeScrollRef" class="agree-sheet__scroll">
+        <h3 class="m-0 mb-3">
+          <span class="text-lg">{{ agreeTitle.main }}</span>
+          <span v-if="agreeTitle.note" class="text-lg italic font-normal">&nbsp;{{ agreeTitle.note }}</span>
         </h3>
 
-        <p class="mb-2 text-sm font-semibold">{{ t('shuttle.infoSection') }}</p>
-        <div class="mb-4 grid grid-cols-1 gap-3">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_1fr] mb-4">
           <div>
             <FloatLabel>
-              <InputText :model-value="scanned.name" class="w-full" readonly disabled />
+              <InputText :model-value="scanned.name" class="w-full" readonly />
               <label for="fullName">{{ t('shuttle.fullName') }}</label>
             </FloatLabel>
           </div>
           <div>
             <FloatLabel>
-              <InputText :model-value="scanned.cardId" class="w-full" readonly disabled />
+              <InputText :model-value="scanned.cardId" class="w-full" readonly />
               <label for="cardId">{{ t('shuttle.cardId') }}</label>
             </FloatLabel>
           </div>
           <div>
             <FloatLabel>
-              <InputText :model-value="scanned.dept" class="w-full" readonly disabled />
+              <InputText :model-value="scanned.dept" class="w-full" readonly />
               <label for="dept">{{ t('shuttle.dept') }}</label>
             </FloatLabel>
           </div>
           <div>
             <FloatLabel>
-              <InputText :model-value="scanned.route" class="w-full" readonly disabled />
-              <label for="route">{{ t('shuttle.route') }}</label>
+              <InputText :model-value="scanned.plate" class="w-full" readonly />
+              <label for="plate">{{ t('shuttle.plate') }}</label>
             </FloatLabel>
           </div>
+          <div class="route-field">
+            <FloatLabel class="route-field__line">
+              <Textarea id="route" :model-value="scanned.route" class="w-full" readonly auto-resize rows="1" />
+              <label for="route">{{ t('shuttle.route') }}</label>
+            </FloatLabel>
+            <FloatLabel class="route-field__wrap">
+              <Textarea id="route-mobile" :model-value="scanned.route" class="route-wrap w-full" readonly auto-resize
+                rows="1" />
+              <label for="route-mobile">{{ t('shuttle.route') }}</label>
+            </FloatLabel>
+          </div>
+          <div>
+            <FloatLabel>
+              <DatePicker v-model="agreementDateValue" inputId="agreementDate" dateFormat="dd/mm/yy" showIcon
+                iconDisplay="input" fluid :readonly="agreeMode !== 'cancel'"
+                :invalid="agreeMode === 'cancel' && !!cancelErrors.endDate" />
+              <label for="agreementDate">{{
+                agreeMode === 'cancel' ? t('shuttle.cancelDate') : t('shuttle.startDate')
+              }}</label>
+            </FloatLabel>
+            <small v-if="agreeMode === 'cancel' && cancelErrors.endDate" class="p-error mt-1 block">{{
+              cancelErrors.endDate
+            }}</small>
+          </div>
+        </div>
+
+        <div v-if="agreeMode === 'cancel'" class="mt-4 mb-4 grid w-full grid-cols-1">
+          <FloatLabel>
+            <Textarea id="cancelReason" v-model="scanned.cancelReason" class="route-wrap w-full"
+              :invalid="!!cancelErrors.cancelReason" auto-resize rows="1"
+              @update:model-value="cancelErrors.cancelReason = ''" />
+            <label for="cancelReason">{{ t('shuttle.cancelReason') }}</label>
+          </FloatLabel>
+          <small v-if="cancelErrors.cancelReason" class="p-error mt-1 block">{{ cancelErrors.cancelReason }}</small>
         </div>
 
         <div class="mb-4 space-y-2 text-sm text-slate-700">
           <template v-if="agreeMode === 'register'">
-            <p class="m-0 mb-2 text-sm font-semibold text-slate-900">{{ t('shuttle.termsRegisterHeading') }}</p>
             <div class="rounded-xl border border-line bg-slate-50 p-3">
-              <p class="m-0 font-semibold">{{ t('shuttle.termsRegisterTitle') }}</p>
+              <p class="m-0 mb-2 text-sm font-semibold text-slate-900">{{ t('shuttle.termsRegisterHeading') }}</p>
               <i18n-t keypath="shuttle.termsRegister" tag="p" class="m-0 leading-snug">
                 <template #amount>
                   <strong>{{ t('shuttle.termsRegisterAmount') }}</strong>
@@ -539,27 +582,17 @@ onUnmounted(() => {
                   <strong>{{ t('shuttle.termsRegisterTrips') }}</strong>
                 </template>
               </i18n-t>
-              <p class="mb-0 mt-2">{{ t('shuttle.termsApproved') }}</p>
+              <p class="mt-2 mb-2  leading-snug">{{ t('shuttle.termsRegisterNote') }}</p>
+              <strong class="mb-0">{{ t('shuttle.termsApproved') }}</strong>
             </div>
           </template>
           <div v-else class="rounded-xl border border-line bg-slate-50 p-3">
-            {{ t('shuttle.termsCancel') }}
+            <strong class="m-0 mb-2 text-lg">{{ t('shuttle.termsCancelHeading') }}</strong>
+            <p class="m-0 mt-2 leading-snug">{{ t('shuttle.termsCancelNote') }}</p>
           </div>
         </div>
 
-        <label class="mb-4 flex items-center gap-2 text-sm">
-          <Checkbox v-model="agreed" :binary="true" />
-          {{ t('shuttle.agreeCheck') }}
-        </label>
-
-        <div class="mb-3">
-          <FloatLabel>
-            <InputText :model-value="formatDateTime(signedAt.toISOString())" class="w-full" readonly disabled />
-            <label for="signedAt">{{ t('shuttle.signedAt') }}</label>
-          </FloatLabel>
-        </div>
-
-        <p class="mb-2 text-sm font-medium">{{ t('shuttle.signLabel') }}</p>
+        <p class="mb-2 text-sm font-semibold text-center text-slate-900">{{ t('shuttle.signLabel') }}</p>
         <button type="button" class="sign-tap-area"
           :aria-label="signature ? t('shuttle.signTapResign') : t('shuttle.signTapHint')" @click="openSignDialog">
           <img v-if="signature" :src="signature" alt="" class="sign-tap-area__img" />
@@ -569,15 +602,24 @@ onUnmounted(() => {
           </span>
         </button>
 
-        <div class="mt-4 flex flex-wrap justify-end gap-2">
-          <Button v-if="signature" :label="t('shuttle.submitAgree')" icon="pi pi-check" :ripple="false"
-            @click="submitAgreement" />
+        <div v-if="signature" class="mt-4">
+          <p class="m-0 mb-3 text-center text-sm font-semibold text-slate-900">
+            {{ scanned.name }} <span class="text-green-700 font-semibold">{{ t('shuttle.signedBy') }}</span>
+          </p>
+          <FloatLabel>
+            <InputText :model-value="formatDateTime(signedAt.toISOString())" class="w-full" readonly />
+            <label for="signedAt">{{ t('shuttle.signedAt') }}</label>
+          </FloatLabel>
         </div>
-      </template>
+      </div>
+
+      <div v-if="signature" class="agree-sheet__bar">
+        <Button class="w-full" :label="t('shuttle.submitAgree')" icon="pi pi-check" :ripple="false"
+          @click="submitAgreement" size="large" />
+      </div>
     </div>
   </div>
 
-  <!-- App landscape fullscreen sign dialog -->
   <Dialog v-model:visible="signDialog" modal :closable="false" :dismissable-mask="false" :show-header="false"
     class="shuttle-sign-dialog" :pt="{
       root: { class: 'shuttle-sign-dialog-root' },
@@ -588,7 +630,7 @@ onUnmounted(() => {
         <div class="sign-landscape__titles">
           <strong>{{ t('shuttle.dialogTitle') }}</strong>
         </div>
-        <Button :label="t('common.cancel')" text severity="secondary" size="small" :ripple="false"
+        <Button :label="t('common.cancel')" text severity="secondary" size="large" :ripple="false"
           @click="closeSignDialog" />
       </header>
       <div class="sign-landscape__pad">
@@ -597,9 +639,9 @@ onUnmounted(() => {
       </div>
       <div class="sign-landscape__footer">
         <div class="sign-landscape__actions">
-          <Button :label="t('shuttle.clearSign')" icon="pi pi-trash" severity="secondary" size="small" :ripple="false"
+          <Button :label="t('shuttle.clearSign')" icon="pi pi-trash" severity="secondary" size="large" :ripple="false"
             @click="dialogPadRef?.clear()" />
-          <Button :label="t('shuttle.confirmSign')" icon="pi pi-check" size="small" :ripple="false"
+          <Button :label="t('shuttle.confirmSign')" icon="pi pi-check" size="large" :ripple="false"
             @click="confirmDialogSign" />
         </div>
       </div>
@@ -608,92 +650,66 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.shuttle-steps {
-  display: flex;
-  list-style: none;
-  margin: 0 0 15px 0;
-  padding: 0;
-  width: 100%;
-  gap: 0;
+.shuttle-page {
+  --type-title: 1.35rem;
+  --type-heading: 1.125rem;
+  --type-body: 0.9375rem;
+  --type-small: 0.875rem;
+  --type-caption: 0.8rem;
+  --type-input: 1rem;
+  --type-step: 0.875rem;
+  --type-step-meta: 0.75rem;
 }
 
-.shuttle-steps__item {
-  position: relative;
-  flex: 1;
-  min-width: 0;
+/* Phone: body at 16px so terms and fields stay readable. */
+@media (max-width: 767px) {
+  .shuttle-page {
+    --type-title: 1.25rem;
+    --type-heading: 1.125rem;
+    --type-body: 1rem;
+    --type-small: 0.9375rem;
+    --type-caption: 0.8125rem;
+    --type-input: 1rem;
+    --type-step: 0.9375rem;
+    --type-step-meta: 0.8125rem;
+  }
 }
 
-.shuttle-steps__item:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  top: 0.9rem;
-  left: calc(50% + 1.1rem);
-  right: calc(-50% + 1.1rem);
-  height: 2px;
-  background: #e2e8f0;
-  z-index: 0;
+/* Tablet: one step larger, still short of a desktop headline. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .shuttle-page {
+    --type-title: 1.625rem;
+    --type-heading: 1.375rem;
+    --type-body: 1.125rem;
+    --type-small: 1.0625rem;
+    --type-caption: 0.9375rem;
+    --type-input: 1.125rem;
+    --type-step: 1.0625rem;
+    --type-step-meta: 0.9375rem;
+  }
 }
 
-.shuttle-steps__item--done:not(:last-child)::after {
-  background: #34d399;
+.shuttle-page :deep(.text-lg) {
+  font-size: var(--type-heading);
+  line-height: 1.35;
 }
 
-.shuttle-steps__item--current:not(:last-child)::after {
-  background: linear-gradient(90deg, #0f766e 50%, #e2e8f0 50%);
+.shuttle-page :deep(.text-sm) {
+  font-size: var(--type-body);
+  line-height: 1.45;
 }
 
-.shuttle-steps__node {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
-  text-align: center;
-  padding: 0 0.25rem;
+.shuttle-page :deep(.p-inputtext),
+.shuttle-page :deep(textarea) {
+  font-size: var(--type-input);
 }
 
-.shuttle-steps__dot {
-  display: grid;
-  place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  background: #f1f5f9;
-  color: #64748b;
-  border: 2px solid #e2e8f0;
+.shuttle-page :deep(.p-floatlabel label) {
+  font-size: var(--type-caption);
 }
 
-.shuttle-steps__item--done .shuttle-steps__dot {
-  background: #d1fae5;
-  border-color: #34d399;
-  color: #047857;
-  font-size: 0.7rem;
-}
-
-.shuttle-steps__item--current .shuttle-steps__dot {
-  background: var(--sidebar, #0f766e);
-  border-color: var(--sidebar, #0f766e);
-  color: #fff;
-}
-
-.shuttle-steps__label {
-  font-size: 0.75rem;
-  line-height: 1.25;
-  color: #64748b;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-
-.shuttle-steps__item--current .shuttle-steps__label {
-  color: #0f172a;
-  font-weight: 600;
-}
-
-.shuttle-steps__item--done .shuttle-steps__label {
-  color: #047857;
+.shuttle-page :deep(.p-button) {
+  font-size: var(--type-small);
 }
 
 .shuttle-steps-mobile__row {
@@ -706,12 +722,12 @@ onUnmounted(() => {
 
 .shuttle-steps-mobile__progress-text {
   flex-shrink: 0;
-  font-size: 0.75rem;
+  font-size: var(--type-step-meta);
   color: #64748b;
 }
 
 .shuttle-steps-mobile__label {
-  font-size: 0.875rem;
+  font-size: var(--type-step);
   font-weight: 600;
   color: #0f172a;
   text-align: right;
@@ -727,54 +743,236 @@ onUnmounted(() => {
 .shuttle-steps-mobile__fill {
   height: 100%;
   border-radius: inherit;
-  background: var(--sidebar, #0f766e);
+  background: #45cca5;
   transition: width 0.25s ease;
 }
 
-.agree-split {
-  max-height: calc(100dvh - 11rem);
+.choice-hero__title {
+  margin: 0 0 0.5rem;
+  font-size: var(--type-title);
+  font-weight: 700;
+  color: #0f172a;
+  text-align: center;
+}
+
+.choice-hero__hint {
+  margin: 0 0 1.5rem;
+  text-align: center;
+  color: #64748b;
+  font-size: var(--type-body);
+}
+
+.choice-hero__actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 640px) {
+  .choice-hero__actions {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 10rem;
+  padding: 1.25rem 1rem;
+  border-radius: 1.25rem;
+  border: 2px solid #e2e8f0;
+  background: #f8fafc;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+
+.choice-card:active {
+  transform: scale(0.98);
+}
+
+.choice-card--register {
+  border-color: #99f6e4;
+  background: linear-gradient(165deg, #f0fdfa 0%, #ccfbf1 100%);
+  color: #0f766e;
+}
+
+.choice-card--cancel {
+  border-color: #fecaca;
+  background: linear-gradient(165deg, #fff1f2 0%, #ffe4e6 100%);
+  color: #be123c;
+}
+
+.choice-card__icon {
+  font-size: 2.25rem;
+  line-height: 1;
+}
+
+.choice-card__label {
+  font-size: var(--type-heading);
+  font-weight: 700;
+}
+
+.choice-card__sub {
+  font-size: var(--type-caption);
+  opacity: 0.8;
+  max-width: 16rem;
+}
+
+.identify-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .identify-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.identify-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 7rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  border: 2px solid #e2e8f0;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.identify-card--active {
+  border-color: #0f766e;
+  box-shadow: 0 0 0 3px rgb(15 118 110 / 12%);
+}
+
+.identify-card--disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.identify-card__icon {
+  font-size: 1.5rem;
+  color: #0f766e;
+}
+
+.identify-card__title {
+  font-size: var(--type-heading);
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.identify-card__sub {
+  font-size: var(--type-caption);
+  color: #64748b;
+}
+
+.nfc-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  padding: 1rem;
+  border-radius: 0.9rem;
+  font-size: var(--type-heading, 1.125rem);
+}
+
+.nfc-link i {
+  font-size: 1.75rem;
+}
+
+.nfc-link strong {
+  line-height: 1.35;
+}
+
+.nfc-link--connected {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.nfc-link--off,
+.nfc-link--none {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.nfc-link--checking {
+  background: #f8fafc;
+  color: #475569;
+}
+
+.nfc-link__hint {
+  margin: 0 0 1rem;
+  color: #475569;
+  font-size: var(--type-body, 1rem);
+}
+
+.nfc-link__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.route-wrap {
+  resize: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.route-field__wrap {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .route-field__line {
+    display: none;
+  }
+
+  .route-field__wrap {
+    display: block;
+  }
+}
+
+.agree-sheet {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
 
-.agree-split__grid {
-  display: grid;
-  grid-template-columns: minmax(260px, 2fr) minmax(0, 3fr);
-  gap: 1rem;
-  min-height: 0;
-  height: 100%;
-  max-height: calc(100dvh);
-}
-
-.agree-split__info {
-  overflow: auto;
-  padding-right: 0.25rem;
-}
-
-.agree-split__sign {
-  min-height: 0;
-}
-
-.agree-split__pad :deep(.signature-pad-root) {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-}
-
-.agree-split__pad :deep(.signature-pad-root--confirmed) {
-  height: auto;
-  flex: 0 0 auto;
-}
-
-.agree-split__pad :deep(.signature-wrap--fullscreen) {
+.agree-sheet__scroll {
   flex: 1;
-  min-height: 180px;
-  height: auto;
-  max-height: none;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem;
 }
 
-.agree-split__sign .flex.flex-wrap {
-  justify-content: flex-end;
+.agree-sheet__bar {
+  flex-shrink: 0;
+  z-index: 2;
+  background: #fff;
+  border-top: 1px solid #e2e8f0;
+  padding: 0.75rem 1rem;
+}
+
+@media (min-width: 640px) {
+  .agree-sheet__scroll {
+    padding: 1.25rem;
+  }
+
+  .agree-sheet__bar {
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+  }
 }
 
 .sign-tap-area {
@@ -786,7 +984,7 @@ onUnmounted(() => {
   padding: 0.75rem;
   border: 1px dashed #94a3b8;
   border-radius: 12px;
-  background: #f8fafc;
+  background: #e3f4ec;
   color: #64748b;
   text-align: center;
   cursor: pointer;
@@ -800,7 +998,7 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.95rem;
+  font-size: var(--type-body);
 }
 
 .sign-tap-area__img {
@@ -810,13 +1008,16 @@ onUnmounted(() => {
 }
 
 .sign-landscape {
+  --type-heading: 1rem;
+  --type-body: 0.9375rem;
   display: flex;
+  flex: 1;
   flex-direction: column;
   height: 100%;
   min-height: 0;
   box-sizing: border-box;
-  padding: 12px 0 0 0;
-  gap: 1rem;
+  padding: 0;
+  gap: 0.75rem;
 }
 
 .sign-landscape__bar {
@@ -836,12 +1037,25 @@ onUnmounted(() => {
 }
 
 .sign-landscape__titles strong {
-  font-size: 0.95rem;
+  font-size: var(--type-heading);
 }
 
-.sign-landscape__titles span {
-  font-size: 0.75rem;
-  color: #64748b;
+.sign-landscape :deep(.p-button) {
+  font-size: var(--type-body);
+}
+
+@media (max-width: 767px) {
+  .sign-landscape {
+    --type-heading: 1rem;
+    --type-body: 0.9375rem;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .sign-landscape {
+    --type-heading: 1.125rem;
+    --type-body: 1rem;
+  }
 }
 
 .sign-landscape__actions {
@@ -854,13 +1068,33 @@ onUnmounted(() => {
 .sign-landscape__pad {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-.sign-landscape__pad :deep(.signature-pad-root),
+.sign-landscape__pad :deep(.signature-pad-root) {
+  flex: none;
+  width: 100%;
+  height: auto;
+}
+
 .sign-landscape__pad :deep(.signature-wrap--fullscreen) {
-  height: 100%;
+  flex: none;
+  width: 100%;
+  height: min(16rem, 42dvh);
   min-height: 0;
-  max-height: none;
+  max-height: 42dvh;
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .sign-landscape {
+    gap: 1rem;
+  }
+
+  .sign-landscape__pad :deep(.signature-wrap--fullscreen) {
+    height: min(26rem, 50dvh);
+    max-height: 50dvh;
+  }
 }
 
 .sign-landscape__footer {
@@ -872,31 +1106,49 @@ onUnmounted(() => {
   gap: 0.5rem;
 }
 
-.shuttle-sign-dialog-root {
-  width: 100vw !important;
-  max-width: 100vw !important;
-  height: 100dvh !important;
+/* Dialog is teleported, so these rules must be global to reach the root. */
+:global(.p-dialog-mask:has(.shuttle-sign-dialog-root)),
+:global(.identify-dialog-mask) {
+  padding: calc(1rem + var(--safe-top, 0px)) calc(1rem + var(--safe-right, 0px)) calc(1rem + var(--safe-bottom, 0px)) calc(1rem + var(--safe-left, 0px)) !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+:global(.shuttle-sign-dialog-root) {
+  display: flex !important;
+  flex-direction: column !important;
+  width: calc(100vw - 2rem - var(--safe-left, 0px) - var(--safe-right, 0px)) !important;
+  max-width: 28rem !important;
+  height: auto !important;
+  max-height: min(78dvh, calc(100dvh - 2rem - var(--safe-top, 0px) - var(--safe-bottom, 0px))) !important;
   margin: 0 !important;
-  border-radius: 0 !important;
+  border-radius: 1rem !important;
 }
 
-.shuttle-sign-dialog-content {
-  display: flex;
-  flex-direction: column;
-  height: 100dvh !important;
-  padding: 0 !important;
-  overflow: hidden;
+:global(.identify-dialog-root) {
+  width: min(26rem, calc(100vw - 2rem - var(--safe-left, 0px) - var(--safe-right, 0px))) !important;
+  max-height: min(78dvh, calc(100dvh - 2rem - var(--safe-top, 0px) - var(--safe-bottom, 0px))) !important;
+  margin: 0 !important;
 }
 
-@media (max-width: 767px) {
-  .agree-split {
-    max-height: none;
-    overflow: visible;
+:global(.shuttle-sign-dialog-content) {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  height: auto !important;
+  overflow: auto !important;
+  padding: 0.75rem !important;
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  :global(.shuttle-sign-dialog-root) {
+    max-width: 46rem !important;
+    max-height: min(82dvh, calc(100dvh - 2rem - var(--safe-top, 0px) - var(--safe-bottom, 0px))) !important;
   }
 
-  .agree-split__grid {
-    grid-template-columns: 1fr;
-    max-height: none;
+  :global(.shuttle-sign-dialog-content) {
+    padding: 1.25rem 1.5rem !important;
   }
 }
 </style>

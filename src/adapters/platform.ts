@@ -43,5 +43,5 @@ export function detectDeviceShell(): DeviceShell {
 }
 
 export function homePathForShell(_shell = detectDeviceShell()): string {
-  return '/'
+  return '/signature'
 }
