@@ -63,8 +63,31 @@ function formatShuttleDate(date: Date): string {
 const signature = ref('')
 const signedAt = ref(new Date())
 const signDialog = ref(false)
+const signSession = ref(0)
+const signPadReady = ref(false)
 const dialogPadRef = ref<InstanceType<typeof AppSignaturePad> | null>(null)
 const agreeScrollRef = ref<HTMLElement | null>(null)
+let signPrepareFrame = 0
+let signPrepareSession = 0
+
+function cancelSignPrepare() {
+  if (signPrepareFrame) {
+    cancelAnimationFrame(signPrepareFrame)
+    signPrepareFrame = 0
+  }
+}
+
+function bumpSignSession() {
+  cancelSignPrepare()
+  signSession.value += 1
+  signPrepareSession = signSession.value
+  signPadReady.value = false
+}
+
+function onSignPadReady(value: boolean) {
+  if (signPrepareSession !== signSession.value) return
+  signPadReady.value = value
+}
 
 const stepIndex = computed(() => {
   const order: FlowStep[] = ['choice', 'identify', 'agree']
@@ -330,17 +353,30 @@ watch(agreementDateValue, (date) => {
 })
 
 function openSignDialog() {
+  bumpSignSession()
   signDialog.value = true
 }
 
 async function onSignDialogShow() {
+  const session = signSession.value
+  signPrepareSession = session
   await lockLandscape()
+  if (signPrepareSession !== session) return
   await nextTick()
-  setTimeout(() => void dialogPadRef.value?.refresh(), 180)
-  setTimeout(() => void dialogPadRef.value?.refresh(), 450)
+  if (signPrepareSession !== session) return
+
+  cancelSignPrepare()
+  signPrepareFrame = requestAnimationFrame(() => {
+    signPrepareFrame = requestAnimationFrame(() => {
+      signPrepareFrame = 0
+      if (signPrepareSession !== session) return
+      void dialogPadRef.value?.refresh()
+    })
+  })
 }
 
 async function onSignDialogHide() {
+  bumpSignSession()
   await unlockOrientation()
 }
 
@@ -403,6 +439,7 @@ function submitAgreement() {
 }
 
 onUnmounted(() => {
+  cancelSignPrepare()
   void unlockOrientation()
   void stopNfc()
   void stopLive()
@@ -594,6 +631,7 @@ onUnmounted(() => {
 
         <p class="mb-2 text-sm font-semibold text-center text-slate-900">{{ t('shuttle.signLabel') }}</p>
         <button type="button" class="sign-tap-area"
+          :class="{ 'sign-tap-area-success': signature, 'sign-tap-area-default': !signature }"
           :aria-label="signature ? t('shuttle.signTapResign') : t('shuttle.signTapHint')" @click="openSignDialog">
           <img v-if="signature" :src="signature" alt="" class="sign-tap-area__img" />
           <span v-else class="sign-tap-area__ph">
@@ -625,24 +663,24 @@ onUnmounted(() => {
       root: { class: 'shuttle-sign-dialog-root' },
       content: { class: 'shuttle-sign-dialog-content' },
     }" @hide="onSignDialogHide" @show="onSignDialogShow">
-    <div class="sign-landscape">
+    <div class="sign-landscape" :class="{ 'sign-landscape--ready': signPadReady }">
       <header class="sign-landscape__bar">
         <div class="sign-landscape__titles">
           <strong>{{ t('shuttle.dialogTitle') }}</strong>
         </div>
         <Button :label="t('common.cancel')" text severity="secondary" size="large" :ripple="false"
-          @click="closeSignDialog" />
+          :disabled="!signPadReady" @click="closeSignDialog" />
       </header>
       <div class="sign-landscape__pad">
-        <AppSignaturePad ref="dialogPadRef" v-model="signature" landscape fullscreen :show-actions="false"
-          :compact-preview="false" />
+        <AppSignaturePad :key="signSession" ref="dialogPadRef" v-model="signature" landscape fullscreen
+          :show-actions="false" :compact-preview="false" @ready="onSignPadReady" />
       </div>
       <div class="sign-landscape__footer">
         <div class="sign-landscape__actions">
           <Button :label="t('shuttle.clearSign')" icon="pi pi-trash" severity="secondary" size="large" :ripple="false"
-            @click="dialogPadRef?.clear()" />
+            :disabled="!signPadReady" @click="dialogPadRef?.clear()" />
           <Button :label="t('shuttle.confirmSign')" icon="pi pi-check" size="large" :ripple="false"
-            @click="confirmDialogSign" />
+            :disabled="!signPadReady" @click="confirmDialogSign" />
         </div>
       </div>
     </div>
@@ -984,10 +1022,18 @@ onUnmounted(() => {
   padding: 0.75rem;
   border: 1px dashed #94a3b8;
   border-radius: 12px;
-  background: #e3f4ec;
-  color: #64748b;
   text-align: center;
   cursor: pointer;
+}
+
+.sign-tap-area-default {
+  border-color: #94a3b8;
+  background: #f0f5f3;
+}
+
+.sign-tap-area-success {
+  border-color: #29df8a;
+  background: #e3f4ec;
 }
 
 .sign-tap-area:active {
@@ -1018,6 +1064,10 @@ onUnmounted(() => {
   box-sizing: border-box;
   padding: 0;
   gap: 0.75rem;
+}
+
+.sign-landscape:not(.sign-landscape--ready) .sign-landscape__pad :deep(.signature-canvas) {
+  pointer-events: none;
 }
 
 .sign-landscape__bar {

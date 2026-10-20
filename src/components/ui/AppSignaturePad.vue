@@ -30,30 +30,59 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
   saved: [value: string]
   clear: []
+  ready: [value: boolean]
 }>()
 
 const { t } = useI18n()
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const wrapRef = ref<HTMLElement | null>(null)
 const confirmed = ref(Boolean(props.compactPreview && props.modelValue))
+const ready = ref(false)
 let pad: SignaturePad | null = null
+let drawing = false
+let needsResize = false
+let resizeFrame = 0
+let lastWidth = 0
+let lastHeight = 0
+let resizeObserver: ResizeObserver | null = null
 
 const previewUrl = computed(() => props.modelValue || '')
 const showPreview = computed(
   () => props.compactPreview && confirmed.value && Boolean(previewUrl.value),
 )
 
+function setReady(value: boolean) {
+  if (ready.value === value) return
+  ready.value = value
+  emit('ready', value)
+}
+
+function cancelScheduledResize() {
+  if (resizeFrame) {
+    cancelAnimationFrame(resizeFrame)
+    resizeFrame = 0
+  }
+}
+
 function resizeCanvas() {
   const canvas = canvasRef.value
   const wrap = wrapRef.value
-  if (!canvas || !wrap || !pad || showPreview.value) return
+  if (!canvas || !wrap || !pad || showPreview.value) return false
 
   const ratio = Math.max(window.devicePixelRatio || 1, 1)
-  const data = pad.isEmpty() ? null : pad.toData()
   const width = wrap.clientWidth || canvas.offsetWidth
   const height = wrap.clientHeight || canvas.offsetHeight
-  if (width < 2 || height < 2) return
+  if (width < 2 || height < 2) {
+    setReady(false)
+    return false
+  }
 
+  if (width === lastWidth && height === lastHeight && canvas.width > 0 && canvas.height > 0) {
+    setReady(true)
+    return true
+  }
+
+  const data = pad.isEmpty() ? null : pad.toData()
   canvas.width = Math.floor(width * ratio)
   canvas.height = Math.floor(height * ratio)
   canvas.style.width = `${width}px`
@@ -63,6 +92,23 @@ function resizeCanvas() {
 
   pad.clear()
   if (data?.length) pad.fromData(data)
+
+  lastWidth = width
+  lastHeight = height
+  setReady(true)
+  return true
+}
+
+function scheduleResize() {
+  if (drawing) {
+    needsResize = true
+    return
+  }
+  cancelScheduledResize()
+  resizeFrame = requestAnimationFrame(() => {
+    resizeFrame = 0
+    resizeCanvas()
+  })
 }
 
 function toPngDataUrl(): string {
@@ -86,7 +132,9 @@ async function clear() {
   emit('update:modelValue', '')
   emit('clear')
   await nextTick()
-  resizeCanvas()
+  lastWidth = 0
+  lastHeight = 0
+  scheduleResize()
 }
 
 function save() {
@@ -105,13 +153,17 @@ function isEmpty() {
 /** Call after dialog open when canvas was 0-sized. */
 async function refresh() {
   await nextTick()
+  cancelScheduledResize()
+  lastWidth = 0
+  lastHeight = 0
   if (!showPreview.value) resizeCanvas()
 }
 
-defineExpose({ clear, save, isEmpty, refresh, toPngDataUrl })
+defineExpose({ clear, save, isEmpty, refresh, toPngDataUrl, ready })
 
 onMounted(() => {
   const canvas = canvasRef.value
+  const wrap = wrapRef.value
   if (!canvas) return
   pad = new SignaturePad(canvas, {
     penColor: '#111827',
@@ -119,24 +171,44 @@ onMounted(() => {
     minWidth: 0.6,
     maxWidth: 2.8,
   })
+  pad.addEventListener('beginStroke', () => {
+    drawing = true
+  })
+  pad.addEventListener('endStroke', () => {
+    drawing = false
+    if (needsResize) {
+      needsResize = false
+      scheduleResize()
+    }
+  })
   if (props.compactPreview && props.modelValue) confirmed.value = true
   else resizeCanvas()
-  window.addEventListener('resize', resizeCanvas)
-  window.addEventListener('orientationchange', resizeCanvas)
+
+  if (wrap && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => {
+      if (showPreview.value) return
+      scheduleResize()
+    })
+    resizeObserver.observe(wrap)
+  }
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', resizeCanvas)
-  window.removeEventListener('orientationchange', resizeCanvas)
+  cancelScheduledResize()
+  resizeObserver?.disconnect()
+  resizeObserver = null
   pad?.off()
   pad = null
+  setReady(false)
 })
 
 watch(
   () => props.landscape,
   async () => {
     await nextTick()
-    if (!showPreview.value) resizeCanvas()
+    lastWidth = 0
+    lastHeight = 0
+    if (!showPreview.value) scheduleResize()
   },
 )
 
@@ -148,7 +220,9 @@ watch(
       confirmed.value = false
       pad?.clear()
       await nextTick()
-      resizeCanvas()
+      lastWidth = 0
+      lastHeight = 0
+      scheduleResize()
       return
     }
     confirmed.value = true
@@ -161,6 +235,7 @@ watch(
     <div v-show="!showPreview" ref="wrapRef" class="signature-wrap" :class="{
       'signature-wrap--landscape': landscape && !fullscreen,
       'signature-wrap--fullscreen': fullscreen,
+      'signature-wrap--not-ready': !ready,
     }" :style="landscape || fullscreen ? undefined : { height: `${height}px` }">
       <canvas ref="canvasRef" class="signature-canvas" />
     </div>
@@ -210,6 +285,10 @@ watch(
   aspect-ratio: auto;
   max-height: none;
   border-radius: 8px;
+}
+
+.signature-wrap--not-ready .signature-canvas {
+  pointer-events: none;
 }
 
 .signature-canvas {
