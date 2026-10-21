@@ -5,6 +5,7 @@ import basicSsl from '@vitejs/plugin-basic-ssl'
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
+import { API_BASE_URL } from './src/config/api-base.ts'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 
@@ -18,6 +19,13 @@ function copySqlWasm() {
 }
 
 copySqlWasm()
+
+const apiProxy = {
+  '/sbr': {
+    target: API_BASE_URL,
+    changeOrigin: true,
+  },
+}
 
 export default defineConfig({
   plugins: [vue(), tailwindcss(), basicSsl()],
@@ -33,10 +41,12 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
+    proxy: apiProxy,
   },
   preview: {
     port: 4173,
     host: true,
+    proxy: apiProxy,
   },
   build: {
     chunkSizeWarningLimit: 1600,

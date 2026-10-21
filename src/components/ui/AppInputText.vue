@@ -5,5 +5,5 @@ defineOptions({ inheritAttrs: false })
 </script>
 
 <template>
-  <InputText v-bind="$attrs" />
+  <InputText v-bind="$attrs" v-mask="$attrs.mask" />
 </template>

@@ -21,16 +21,8 @@ export function platformName(): string {
   return Capacitor.getPlatform()
 }
 
-export function hasWebSerial(): boolean {
-  return typeof navigator !== 'undefined' && Boolean(navigator.serial)
-}
-
 export function hasWebNfc(): boolean {
   return typeof window !== 'undefined' && Boolean(window.NDEFReader)
-}
-
-export function hasGetUserMedia(): boolean {
-  return Boolean(navigator.mediaDevices?.getUserMedia)
 }
 
 export type DeviceShell = 'web' | 'tablet' | 'mobile'

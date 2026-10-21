@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { useToast } from 'primevue/usetoast'
 import Button from '@/components/ui/AppButton.vue'
 import InputText from '@/components/ui/AppInputText.vue'
+import InputMask from 'primevue/inputmask'
+import InputNumber from 'primevue/inputnumber'
 import DatePicker from 'primevue/datepicker'
 import Textarea from 'primevue/textarea'
 import Dialog from '@/components/ui/AppDialog.vue'
@@ -13,6 +15,13 @@ import { scanOnce } from '@/adapters/barcode'
 import { nfcStatus, openNfcSettings } from '@/adapters/nfc'
 import { isNative } from '@/adapters/platform'
 import { useScan } from '@/composables/useScan'
+import {
+  cancelRegistration,
+  createSignature,
+  getAgreementHtml,
+  getEmployee,
+  sanitizeAgreementHtml,
+} from '@/services/employee-registration'
 import { lockLandscape, unlockOrientation } from '@/services/signature'
 import {
   useShuttleStore,
@@ -22,7 +31,7 @@ import {
 import { formatDateTime } from '@/utils/format'
 
 type FlowStep = 'choice' | 'identify' | 'agree'
-type IdentifyPanel = 'none' | 'barcode' | 'nfc' | 'input'
+type IdentifyPanel = 'none' | 'barcode' | 'nfc' | 'input' | 'cccd'
 
 const { t } = useI18n({ useScope: 'global' })
 const toast = useToast()
@@ -32,27 +41,37 @@ const { last, nfcOn, stopLive, startNfc, stopNfc } = useScan()
 const step = ref<FlowStep>('choice')
 
 const manualCode = ref('')
+const cccdNumber = ref('')
 const scanned = ref<ShuttleEmployee | null>(null)
 const identifyPanel = ref<IdentifyPanel>('none')
 const barcodeBusy = ref(false)
 const nfcDialog = ref(false)
 const inputDialog = ref(false)
+const cccdDialog = ref(false)
 type NfcLink = 'checking' | 'connected' | 'off' | 'none'
 const nfcLink = ref<NfcLink>('checking')
 
 const agreeMode = ref<ShuttleAgreementMode>('register')
 const cancelErrors = reactive({ endDate: '', cancelReason: '' })
 const agreementDateValue = ref<Date | null>(null)
+const agreementHtml = ref('')
 
 function parseShuttleDate(value: string): Date | null {
-  const match = value.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
-  if (!match) return null
-  const day = Number(match[1])
-  const month = Number(match[2])
-  const year = Number(match[3])
+  const trimmed = value.trim()
+  const dmy = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
+  const ymd = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  const day = Number(dmy?.[1] ?? ymd?.[3])
+  const month = Number(dmy?.[2] ?? ymd?.[2])
+  const year = Number(dmy?.[3] ?? ymd?.[1])
+  if (!dmy && !ymd) return null
   const date = new Date(year, month - 1, day)
   if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null
   return date
+}
+
+function normalizeShuttleDate(value: string): string {
+  const parsed = parseShuttleDate(value)
+  return parsed ? formatShuttleDate(parsed) : value.trim()
 }
 
 function formatShuttleDate(date: Date): string {
@@ -60,6 +79,7 @@ function formatShuttleDate(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   return `${day}/${month}/${date.getFullYear()}`
 }
+const submitting = ref(false)
 const signature = ref('')
 const signedAt = ref(new Date())
 const signDialog = ref(false)
@@ -127,13 +147,16 @@ function chooseMode(mode: ShuttleAgreementMode) {
   shuttle.agreementMode = mode
   resetAgreementFields()
   scanned.value = null
+  agreementHtml.value = ''
   cancelErrors.endDate = ''
   cancelErrors.cancelReason = ''
   agreementDateValue.value = null
   manualCode.value = ''
+  cccdNumber.value = ''
   identifyPanel.value = 'none'
   nfcDialog.value = false
   inputDialog.value = false
+  cccdDialog.value = false
   void stopIdentifyHardware()
   step.value = 'identify'
 }
@@ -149,22 +172,51 @@ async function openAgreement(emp: ShuttleEmployee) {
   await stopIdentifyHardware()
   nfcDialog.value = false
   inputDialog.value = false
+  cccdDialog.value = false
   identifyPanel.value = 'none'
   resetAgreementFields()
   step.value = 'agree'
 }
 
+let lookupSeq = 0
+
+function apiErrorText(code: string, employeeCode: string) {
+  if (code === 'EMPLOYEE_NOT_FOUND') return t('shuttle.employeeNotFound', { code: employeeCode })
+  if (code === 'REGISTRATION_NOT_FOUND') return t('shuttle.registrationNotFound', { code: employeeCode })
+  return code
+}
+
 async function resolveEmployee(code: string) {
-  const emp = shuttle.findByCardId(code)
-  if (!emp) {
+  const trimmed = code.trim()
+  if (!trimmed) return
+  const seq = ++lookupSeq
+  try {
+    const info = await getEmployee(trimmed)
+    if (seq !== lookupSeq) return
+    const html = await getAgreementHtml(agreeMode.value === 'cancel' ? 'HUY' : 'TT')
+    if (seq !== lookupSeq) return
+    agreementHtml.value = sanitizeAgreementHtml(html)
+    const startDate = normalizeShuttleDate(info.startUseDate ?? '')
+    await openAgreement({
+      cardId: info.employeeId?.trim() || trimmed,
+      name: info.employeeName ?? '',
+      dept: info.departmentName ?? '',
+      route: info.routeName ?? '',
+      startDate,
+      endDate: '',
+      plate: info.numberPlate ?? '',
+      cancelReason: '',
+    })
+  } catch (err) {
+    if (seq !== lookupSeq) return
+    agreementHtml.value = ''
+    const message = err instanceof Error ? err.message : String(err)
     toast.add({
       severity: 'warn',
-      summary: t('shuttle.scanNotFound', { code }),
+      summary: apiErrorText(message, trimmed),
       life: 3500,
     })
-    return
   }
-  await openAgreement(emp)
 }
 
 function applyManualScan() {
@@ -181,6 +233,7 @@ async function toggleBarcodePanel() {
   if (barcodeBusy.value) return
   nfcDialog.value = false
   inputDialog.value = false
+  cccdDialog.value = false
   await stopIdentifyHardware()
   if (!isNative()) {
     identifyPanel.value = 'none'
@@ -240,6 +293,7 @@ async function toggleNfcPanel() {
     return
   }
   inputDialog.value = false
+  cccdDialog.value = false
   await stopLive()
   try {
     const status = await nfcStatus()
@@ -268,9 +322,34 @@ function toggleInputPanel() {
     return
   }
   nfcDialog.value = false
+  cccdDialog.value = false
   void stopIdentifyHardware()
   identifyPanel.value = 'input'
   inputDialog.value = true
+}
+
+function toggleCccdPanel() {
+  if (cccdDialog.value) {
+    cccdDialog.value = false
+    if (identifyPanel.value === 'cccd') identifyPanel.value = 'none'
+    return
+  }
+  nfcDialog.value = false
+  inputDialog.value = false
+  void stopIdentifyHardware()
+  identifyPanel.value = 'cccd'
+  cccdDialog.value = true
+}
+
+function onCccdDialogHide() {
+  if (identifyPanel.value === 'cccd') identifyPanel.value = 'none'
+}
+
+function applyCccd() {
+  if (cccdNumber.value == null) return
+  const code = cccdNumber.value.trim()
+  if (!code) return
+  void resolveEmployee(code)
 }
 
 async function onNfcDialogHide() {
@@ -380,8 +459,8 @@ async function confirmDialogSign() {
   agreeScrollRef.value?.scrollTo({ top: agreeScrollRef.value.scrollHeight, behavior: 'smooth' })
 }
 
-function submitAgreement() {
-  if (!scanned.value) return
+async function submitAgreement() {
+  if (!scanned.value || submitting.value) return
   if (agreeMode.value === 'cancel') {
     const endDate = scanned.value.endDate.trim()
     const cancelReason = scanned.value.cancelReason.trim()
@@ -399,6 +478,29 @@ function submitAgreement() {
     toast.add({ severity: 'warn', summary: t('shuttle.needSign'), life: 2500 })
     return
   }
+  submitting.value = true
+  try {
+    if (agreeMode.value === 'cancel') {
+      await cancelRegistration({
+        employeeId: scanned.value.cardId,
+        cancelDate: scanned.value.endDate,
+        cancelReason: scanned.value.cancelReason,
+        signatureDataUrl: signature.value,
+      })
+    } else {
+      await createSignature(scanned.value.cardId, signature.value)
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    toast.add({
+      severity: 'error',
+      summary: apiErrorText(message, scanned.value?.cardId ?? ''),
+      life: 4000,
+    })
+    return
+  } finally {
+    submitting.value = false
+  }
   shuttle.submitAgreement({
     mode: agreeMode.value,
     name: scanned.value.name,
@@ -414,6 +516,7 @@ function submitAgreement() {
   })
   toast.add({ severity: 'success', summary: t('shuttle.agreeSaved'), life: 2500 })
   scanned.value = null
+  agreementHtml.value = ''
   resetAgreementFields()
   identifyPanel.value = 'none'
   agreeMode.value = 'register'
@@ -487,6 +590,13 @@ onUnmounted(() => {
           <span class="identify-card__title">{{ t('shuttle.identifyInput') }}</span>
           <span class="identify-card__sub">{{ t('shuttle.identifyInputSub') }}</span>
         </button>
+
+        <button type="button" class="identify-card" :class="{ 'identify-card--active': cccdDialog }"
+          @click="toggleCccdPanel">
+          <i class="pi pi-id-card identify-card__icon" />
+          <span class="identify-card__title">{{ t('shuttle.identifyCccd') }}</span>
+          <span class="identify-card__sub">{{ t('shuttle.identifyCccdSub') }}</span>
+        </button>
       </div>
 
       <Dialog v-model:visible="nfcDialog" :header="t('shuttle.identifyNfc')" dismissable-mask class="identify-dialog"
@@ -510,13 +620,28 @@ onUnmounted(() => {
         @hide="onInputDialogHide">
         <div class="mt-2 mb-4">
           <FloatLabel class="w-full">
-            <InputText id="manualCode" v-model="manualCode" class="w-full" :placeholder="t('shuttle.scanManualPh')"
-              @keydown.enter="applyManualScan" />
+            <InputMask id="manualCode" v-model="manualCode" class="w-full" mask="a**99999" unmask slot-char=""
+              :auto-clear="false" :placeholder="t('shuttle.scanManualPh')" @keydown.enter="applyManualScan" />
             <label for="manualCode">{{ t('shuttle.scanManual') }}</label>
           </FloatLabel>
         </div>
         <Button class="w-full" :label="t('shuttle.scanApply')" icon="pi pi-check" :ripple="false"
           @click="applyManualScan" size="large" />
+      </Dialog>
+
+      <Dialog v-model:visible="cccdDialog" :header="t('shuttle.cccdDialogTitle')" dismissable-mask
+        class="identify-dialog"
+        :pt="{ root: { class: 'identify-dialog-root' }, mask: { class: 'identify-dialog-mask' } }"
+        @hide="onCccdDialogHide">
+        <div class="mt-2 mb-4">
+          <FloatLabel class="w-full">
+            <InputMask id="cccd" v-model="cccdNumber" class="w-full" mask="999999999999" unmask slot-char=""
+              :placeholder="t('shuttle.cccdPh')" @keydown.enter="applyCccd" />
+            <label for="cccd">{{ t('shuttle.cccdLabel') }}</label>
+          </FloatLabel>
+        </div>
+        <Button class="w-full" :label="t('shuttle.scanApply')" icon="pi pi-check" :ripple="false" @click="applyCccd"
+          size="large" />
       </Dialog>
     </div>
 
@@ -567,9 +692,9 @@ onUnmounted(() => {
           </div>
           <div>
             <FloatLabel>
-              <DatePicker v-model="agreementDateValue" inputId="agreementDate" dateFormat="dd/mm/yy" showIcon
-                iconDisplay="input" fluid :readonly="agreeMode !== 'cancel'"
-                :invalid="agreeMode === 'cancel' && !!cancelErrors.endDate" />
+              <DatePicker v-model="agreementDateValue" inputId="agreementDate" dateFormat="dd/mm/yy"
+                :showIcon="agreeMode === 'cancel'" iconDisplay="input" fluid :readonly="agreeMode !== 'cancel'"
+                :disabled="agreeMode !== 'cancel'" :invalid="agreeMode === 'cancel' && !!cancelErrors.endDate" />
               <label for="agreementDate">{{
                 agreeMode === 'cancel' ? t('shuttle.cancelDate') : t('shuttle.startDate')
               }}</label>
@@ -594,21 +719,12 @@ onUnmounted(() => {
           <template v-if="agreeMode === 'register'">
             <div class="rounded-xl border border-line bg-slate-50 p-3">
               <p class="m-0 mb-2 text-sm font-semibold text-slate-900">{{ t('shuttle.termsRegisterHeading') }}</p>
-              <i18n-t keypath="shuttle.termsRegister" tag="p" scope="global" class="m-0 leading-snug">
-                <template #amount>
-                  <strong>{{ t('shuttle.termsRegisterAmount') }}</strong>
-                </template>
-                <template #trips>
-                  <strong>{{ t('shuttle.termsRegisterTrips') }}</strong>
-                </template>
-              </i18n-t>
-              <p class="mt-2 mb-2  leading-snug">{{ t('shuttle.termsRegisterNote') }}</p>
-              <strong class="mb-0">{{ t('shuttle.termsApproved') }}</strong>
+              <div class="terms-html" v-html="agreementHtml" />
             </div>
           </template>
           <div v-else class="rounded-xl border border-line bg-slate-50 p-3">
             <strong class="m-0 mb-2 text-lg">{{ t('shuttle.termsCancelHeading') }}</strong>
-            <p class="m-0 mt-2 leading-snug">{{ t('shuttle.termsCancelNote') }}</p>
+            <div class="terms-html" v-html="agreementHtml" />
           </div>
         </div>
 
@@ -636,7 +752,7 @@ onUnmounted(() => {
 
       <div v-if="signature" class="agree-sheet__bar">
         <Button class="w-full" :label="t('shuttle.submitAgree')" icon="pi pi-check" :ripple="false"
-          @click="submitAgreement" size="large" />
+          :loading="submitting" :disabled="submitting" @click="submitAgreement" size="large" />
       </div>
     </div>
   </div>
@@ -851,7 +967,13 @@ onUnmounted(() => {
 
 @media (min-width: 640px) {
   .identify-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .identify-grid {
+    grid-template-columns: repeat(4, 1fr);
   }
 }
 
@@ -994,6 +1116,26 @@ onUnmounted(() => {
     padding-left: 1.25rem;
     padding-right: 1.25rem;
   }
+}
+
+.terms-html :deep(p) {
+  margin: 0 0 0.5rem;
+  line-height: 1.375;
+}
+
+.terms-html :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.terms-html :deep(strong),
+.terms-html :deep(b) {
+  font-weight: 700;
+}
+
+.terms-html :deep(ul),
+.terms-html :deep(ol) {
+  margin: 0 0 0.5rem;
+  padding-left: 1.25rem;
 }
 
 .sign-tap-area {
