@@ -24,7 +24,7 @@ import { formatDateTime } from '@/utils/format'
 type FlowStep = 'choice' | 'identify' | 'agree'
 type IdentifyPanel = 'none' | 'barcode' | 'nfc' | 'input'
 
-const { t } = useI18n()
+const { t } = useI18n({ useScope: 'global' })
 const toast = useToast()
 const shuttle = useShuttleStore()
 const { last, nfcOn, stopLive, startNfc, stopNfc } = useScan()
@@ -167,19 +167,6 @@ async function resolveEmployee(code: string) {
   await openAgreement(emp)
 }
 
-function employeeFromNfc(code: string): ShuttleEmployee {
-  return {
-    cardId: code.trim(),
-    name: '',
-    dept: '',
-    route: '',
-    startDate: '',
-    endDate: '',
-    plate: '',
-    cancelReason: '',
-  }
-}
-
 function applyManualScan() {
   if (!manualCode.value.trim()) return
   void resolveEmployee(manualCode.value.trim())
@@ -320,10 +307,6 @@ const nfcLinkIcon = computed(() => {
 
 watch(last, (v) => {
   if (step.value !== 'identify' || !v?.value) return
-  if (v.kind === 'nfc') {
-    void openAgreement(employeeFromNfc(v.value))
-    return
-  }
   void resolveEmployee(v.value)
 })
 
@@ -611,7 +594,7 @@ onUnmounted(() => {
           <template v-if="agreeMode === 'register'">
             <div class="rounded-xl border border-line bg-slate-50 p-3">
               <p class="m-0 mb-2 text-sm font-semibold text-slate-900">{{ t('shuttle.termsRegisterHeading') }}</p>
-              <i18n-t keypath="shuttle.termsRegister" tag="p" class="m-0 leading-snug">
+              <i18n-t keypath="shuttle.termsRegister" tag="p" scope="global" class="m-0 leading-snug">
                 <template #amount>
                   <strong>{{ t('shuttle.termsRegisterAmount') }}</strong>
                 </template>

@@ -33,7 +33,7 @@ const emit = defineEmits<{
   ready: [value: boolean]
 }>()
 
-const { t } = useI18n()
+const { t } = useI18n({ useScope: 'global' })
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const wrapRef = ref<HTMLElement | null>(null)
 const confirmed = ref(Boolean(props.compactPreview && props.modelValue))

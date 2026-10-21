@@ -128,7 +128,7 @@ const en = {
     scanManual: 'Card ID',
     scanManualPh: 'e.g. A0001',
     scanApply: 'Continue',
-    scanNotFound: 'No mock employee for “{code}”. Try A0001, Q38785, R39557…',
+    scanNotFound: 'No employee found for “{code}”. Please scan or enter the code again.',
     startNfc: 'Start NFC',
     stopNfc: 'Stop NFC',
     startQr: 'Start camera',

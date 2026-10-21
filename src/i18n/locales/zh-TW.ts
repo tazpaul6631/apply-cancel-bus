@@ -127,7 +127,7 @@ const zhTW: MessageSchema = {
     scanManual: '卡號',
     scanManualPh: '例如 A0001',
     scanApply: '繼續',
-    scanNotFound: '找不到 mock 員工「{code}」。請試 A0001、Q38785、R39557…',
+    scanNotFound: '找不到員工「{code}」。請重新掃描或輸入。',
     startNfc: '開啟 NFC',
     stopNfc: '停止 NFC',
     startQr: '開啟相機',

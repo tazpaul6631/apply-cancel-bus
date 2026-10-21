@@ -7,7 +7,7 @@ import AppFooter from '@/components/layout/AppFooter.vue'
 import { detectDeviceShell, type DeviceShell } from '@/adapters/platform'
 import { useShuttleStore } from '@/stores/shuttle'
 
-const { t } = useI18n()
+const { t } = useI18n({ useScope: 'global' })
 const shuttle = useShuttleStore()
 const shell = ref<DeviceShell>(detectDeviceShell())
 const title = computed(() =>

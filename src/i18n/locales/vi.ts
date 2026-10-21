@@ -130,7 +130,7 @@ const vi: MessageSchema = {
     scanManual: 'Mã thẻ',
     scanManualPh: 'Ví dụ A0001',
     scanApply: 'Tiếp tục',
-    scanNotFound: 'Không có nhân viên mock “{code}”. Thử A0001, Q38785, R39557…',
+    scanNotFound: 'Không tìm thấy nhân viên “{code}”. Vui lòng quét hoặc nhập lại.',
     startNfc: 'Bật NFC',
     stopNfc: 'Dừng NFC',
     startQr: 'Bật camera',

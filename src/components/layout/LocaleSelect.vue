@@ -9,8 +9,7 @@ const LOCALE_KEY = 'src-vip-locale'
 
 const { compact } = defineProps<{ compact?: boolean }>()
 
-const { t } = useI18n()
-const { locale } = useI18n()
+const { t, locale } = useI18n({ useScope: 'global' })
 const select = ref<{ hide?: () => void }>()
 
 defineExpose({
