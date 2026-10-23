@@ -17,10 +17,6 @@ export async function applyNativeChrome(): Promise<void> {
   }
 }
 
-export function platformName(): string {
-  return Capacitor.getPlatform()
-}
-
 export function hasWebNfc(): boolean {
   return typeof window !== 'undefined' && Boolean(window.NDEFReader)
 }
@@ -34,6 +30,3 @@ export function detectDeviceShell(): DeviceShell {
   return 'web'
 }
 
-export function homePathForShell(_shell = detectDeviceShell()): string {
-  return '/signature'
-}

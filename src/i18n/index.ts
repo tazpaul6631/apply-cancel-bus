@@ -46,10 +46,6 @@ export function applyLocale(locale: AppLocale): void {
   dayjs.locale(locale === 'zh-TW' ? 'zh-tw' : locale)
 }
 
-export function detectDeviceLocale(): AppLocale {
-  return normalizeLocale(navigator.language || navigator.languages?.[0])
-}
-
 export function trError(key: keyof MessageSchema['errors']): string {
   return String(i18n.global.t(`errors.${key}`))
 }

@@ -116,7 +116,7 @@ body {
   min-width: 0;
   min-height: 3rem;
   position: relative;
-  z-index: 30;
+  z-index: 0;
 }
 
 .content {
@@ -142,11 +142,7 @@ body {
 .p-toast-top-right,
 .p-toast-top-center,
 .p-toast-top-left {
-  top: calc(1rem + var(--safe-top));
-}
-
-.p-toast-top-right {
-  right: calc(1rem + var(--safe-right));
+  top: calc(var(--safe-top)) !important;
 }
 
 .locale-select {

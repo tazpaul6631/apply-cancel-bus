@@ -1,19 +1,19 @@
 # SRC VIP
 
-App frontend offline-first (kho / POS / cân) — Vue 3, Capacitor 7, PrimeVue 4.
+App đăng ký / hủy đi xe đưa rước và ký thỏa thuận khấu trừ chi phí. Vue 3, Capacitor 7, PrimeVue 4.
 
 | | |
 |---|---|
 | App ID | `com.srcvip.app` |
 | Platforms | Web, Android (`android/` đã có trong repo) |
 | Node | 22+ |
-| Data | SQLite trên disk (native) / sql.js + OPFS (web). **Không dùng Dexie / IndexedDB.** |
+| Màn hình | `/signature` — một luồng: chọn thao tác → định danh → thỏa thuận + chữ ký |
 
 ## Yêu cầu
 
 - Node.js 22
 - Android Studio + JDK 21 (khi build native)
-- Chrome (Web Serial / Web NFC trên desktop)
+- Chrome (Web NFC trên desktop nếu thử NFC)
 
 ## Cài đặt & chạy
 
@@ -46,8 +46,6 @@ npm run preview:lan
 
 Máy khác mở `https://IP:4173`.
 
-Trang **Đổi tên ảnh** cần secure context (HTTPS hoặc localhost) mới mở được thư mục (`showDirectoryPicker`). Mở bằng `http://IP:…` sẽ hiện cảnh báo cần Chrome dù đã dùng Chrome.
-
 **App trên máy (tablet / phone)** — lệnh xong là thoát, không hot-reload:
 
 ```bash
@@ -56,8 +54,6 @@ npm run cap:android
 ```
 
 Rồi Run APK trong Android Studio. `cap:sync` đã gồm `npm run build` (copy `dist/` vào `android/`). Mỗi lần muốn thấy code mới trên máy: sync lại rồi Run lại.
-
-Label Web / Tablet / Mobile trên login chỉ theo độ rộng màn hình — cùng một APK.
 
 | Script | Việc |
 |---|---|
@@ -68,18 +64,16 @@ Label Web / Tablet / Mobile trên login chỉ theo độ rộng màn hình — c
 | `npm run cap:sync` | Build + `npx cap sync` |
 | `npm run cap:android` | Mở Android Studio |
 
-Vite chọn API URL theo mode:
+## API
 
-| File | Lệnh | URL mặc định |
-|---|---|---|
-| `.env.development` | `npm run dev` | `http://localhost:3000` |
-| `.env.production` | `npm run build` / `cap:sync` | `http://10.0.111.127:7283` |
+Host API nằm ở `src/config/api-base.ts` (`API_BASE_URL`, hiện `http://10.0.111.118:7253`). File `.env*` có `VITE_API_URL` nhưng **code không đọc** biến đó.
 
-Override máy local (gitignored): `.env.development.local` chỉ đè `npm run dev`; `.env.local` đè mọi mode (kể cả `build` / `cap:sync`). Copy key từ `.env.example`.
+| Môi trường | Cách gọi |
+|---|---|
+| `npm run dev` / `preview` | Proxy Vite `/sbr` → `API_BASE_URL` |
+| Native (`cap:sync`) | Gọi thẳng `API_BASE_URL` |
 
-`http.ts` lấy `settings.current.apiUrl` (default từ `VITE_API_URL`). URL sửa được trong **Cài đặt** (lưu SQLite). Trên **native**, `localhost` / `127.0.0.1` bị bỏ — đó là chính máy Android, không phải PC.
-
-API hiện tại là **HTTP**. Capacitor dùng `androidScheme: 'http'` để tránh Mixed Content (`https://localhost` không được gọi `http://…`). Khi API đã HTTPS, đổi `.env.production` sang `https://…` **và** `androidScheme: 'https'` rồi `cap:sync` lại.
+API hiện tại là **HTTP**. Capacitor dùng `androidScheme: 'http'` và `cleartext: true` để WebView gọi được `http://…`. Khi API đã HTTPS, đổi `API_BASE_URL` sang `https://…` **và** `androidScheme: 'https'` rồi `cap:sync` lại.
 
 Backend CORS (có credentials thì không dùng `*`) cần cho:
 
@@ -90,50 +84,32 @@ Backend CORS (có credentials thì không dùng `*`) cần cho:
 
 Không set `server.url` (live-reload) trong bản release — APK đọc file trong `dist/`, origin vẫn `http://localhost`.
 
+Endpoint (`/sbr`):
+
+- `GET EmployeeRegistrationRoute/GetEmployee?code=`
+- `GET EmployeeRegistrationRoute/GetEmployeeForCancellation?code=`
+- `GET Agreement/GetByCode?agreementCode=` (`TT` đăng ký, `HUY` hủy)
+- `POST EmployeeRegistrationRoute/CreateSignature` (FormData: `employeeId`, `startUseDate`, `file` chữ ký)
+- `POST EmployeeRegistrationRoute/Cancel` (FormData: `employeeId`, `cancelDate`, `cancelReason`, `file` chữ ký)
+
 ## Tính năng
 
-- CRUD sản phẩm offline-first, queue `outbox`, đẩy API khi online
-- Quét QR / barcode / NFC
-- Cân điện tử qua USB Serial hoặc Bluetooth LE
-- Chụp ảnh, quay video → file disk; SQLite chỉ lưu path
-- Export Excel / CSV / PDF, backup JSON
-- i18n: Tiếng Việt (mặc định), English, 繁體中文 (`zh-TW`)
+Ba bước trên một màn:
 
-## Lưu trữ
+1. **Thao tác** — Đăng ký đi xe hoặc Hủy đăng ký
+2. **Định danh** — barcode (ML Kit, chỉ native), NFC, nhập mã nhân viên (tối đa 9 ký tự A–Z/0–9), hoặc CCCD 12 số
+3. **Thỏa thuận** — nội dung HTML từ API, chữ ký tay. Hủy: ngày hủy từ `max(ngày bắt đầu đi xe, hôm nay)`, lý do bắt buộc
 
-| Nơi | Nội dung |
-|---|---|
-| Native SQLite (`Library` / app data, không `Caches`) | Bảng nghiệp vụ, outbox, settings |
-| Web OPFS `db/srcvip.db` | Cùng schema, không IndexedDB |
-| `Directory.Data` / OPFS `media/` | Ảnh, video |
-| `Documents/SRC VIP/` | Backup JSON (web: download) |
-| Pinia | UI / online — không persist bảng hàng |
+Một số lỗi định danh (chưa đăng ký, chưa có biển số, chờ duyệt, đã đăng ký) hiện toast rồi quay về bước chọn thao tác.
 
-## Hardware
-
-| Kênh | Ghi chú |
-|---|---|
-| USB Serial | Chrome desktop (`navigator.serial`). Android USB host cần plugin serial riêng |
-| Bluetooth LE | UUID Service / Characteristic trong Cài đặt |
-| Bluetooth Classic SPP | Cân cũ — Android plugin; **không có trên iOS** |
-| NFC | Native plugin; Web NFC trên Chrome Android |
-| Camera | Chụp + quay (MediaRecorder) |
-
-## Đồng bộ API
-
-Khi online, outbox gọi:
-
-- `POST`
-- `PUT`
-- `DELETE`
-
-CRUD vẫn chạy khi API chưa có; lệnh nằm outbox.
+Icon app / splash: `public/logo-icon.jpg` (generate native bằng `@capacitor/assets`). Animation NFC: Lottie `src/assets/lottie/nfc-tap.json`.
 
 ## i18n
 
-Chọn ngôn ngữ trên thanh trên hoặc Cài đặt (lưu SQLite).
+Chọn ngôn ngữ trên thanh trên (`LocaleSelect`). Lưu `localStorage` key `src-vip-locale`.
 
-Fallback key thiếu: `zh-TW` → `vi` → `en`. Mặc định UI: `vi`.
+- `vi` (mặc định), `en`, `zh-TW`
+- Fallback key thiếu: `vi` → `en`
 
 ## Android / CI
 
@@ -144,7 +120,7 @@ Thư mục `android/` đã có. Không chạy lại `npx cap add android`.
 | Kênh | Lệnh | Ghi chú |
 |---|---|---|
 | Web production | `npm run build` → copy `dist/` lên IIS/nginx | CORS cho **domain web** |
-| App production | `npm run cap:sync` rồi build APK/AAB (Studio hoặc CI) | Bake `VITE_API_URL` từ `.env.production`. Không có “link server” live-reload |
+| App production | `npm run cap:sync` rồi build APK/AAB (Studio hoặc CI) | Bake `API_BASE_URL` từ `src/config/api-base.ts`. Không có live-reload |
 
 ```bash
 npm run cap:sync
@@ -168,6 +144,6 @@ Secrets:
 
 ## Quyền native
 
-Camera, Microphone, NFC, Bluetooth, USB host, Internet, Network state.
+Camera (quét barcode), NFC, Internet, Network state.
 
 iOS NFC cần entitlement Tag Reader + `NFCReaderUsageDescription`.

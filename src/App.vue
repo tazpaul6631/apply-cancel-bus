@@ -7,7 +7,6 @@ applyLocale(savedLocale)
 </script>
 
 <template>
-  <Toast :breakpoints="{ '767px': { width: '100%', right: '0', left: '0' } }"
-    :pt="{ closeButton: { style: { display: 'none' } } }" />
+  <Toast :pt="{ closeButton: { style: { display: 'none' } } }" position="top-center" />
   <router-view />
 </template>

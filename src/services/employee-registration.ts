@@ -20,7 +20,7 @@ interface ApiEnvelope<T> {
   data: T | null
 }
 
-export class EmployeeApiError extends Error {
+class EmployeeApiError extends Error {
   constructor(message: string) {
     super(message)
     this.name = 'EmployeeApiError'
@@ -42,6 +42,13 @@ async function readEnvelope<T>(res: Response): Promise<ApiEnvelope<T>> {
 
 export async function getEmployee(code: string): Promise<EmployeeInfo> {
   const url = `${apiBase()}/sbr/EmployeeRegistrationRoute/GetEmployee?code=${encodeURIComponent(code)}`
+  const body = await readEnvelope<EmployeeInfo>(await fetch(url))
+  if (!body.data) throw new EmployeeApiError(body.message || 'EMPLOYEE_NOT_FOUND')
+  return body.data
+}
+
+export async function getEmployeeForCancel(code: string): Promise<EmployeeInfo> {
+  const url = `${apiBase()}/sbr/EmployeeRegistrationRoute/GetEmployeeForCancellation?code=${encodeURIComponent(code)}`
   const body = await readEnvelope<EmployeeInfo>(await fetch(url))
   if (!body.data) throw new EmployeeApiError(body.message || 'EMPLOYEE_NOT_FOUND')
   return body.data
@@ -101,9 +108,14 @@ function signatureFile(signatureDataUrl: string): Blob {
   return dataUrlToBlob(signatureDataUrl)
 }
 
-export async function createSignature(employeeId: string, signatureDataUrl: string): Promise<void> {
+export async function createSignature(
+  employeeId: string,
+  signatureDataUrl: string,
+  startUseDate: string,
+): Promise<void> {
   const form = new FormData()
   form.append('employeeId', employeeId)
+  form.append('startUseDate', startUseDate.trim())
   form.append('file', signatureFile(signatureDataUrl), 'signature.png')
   const body = await readEnvelope<boolean>(
     await fetch(`${apiBase()}/sbr/EmployeeRegistrationRoute/CreateSignature`, {
@@ -122,7 +134,7 @@ export async function cancelRegistration(input: {
 }): Promise<void> {
   const form = new FormData()
   form.append('employeeId', input.employeeId)
-  form.append('cancelDate', input.cancelDate)
+  form.append('cancelDate', input.cancelDate.trim())
   form.append('cancelReason', input.cancelReason)
   form.append('file', signatureFile(input.signatureDataUrl), 'signature.png')
   const body = await readEnvelope<boolean>(
