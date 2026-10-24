@@ -69,6 +69,7 @@ const en = {
     pendingApproval: 'Code “{code}” is registered for the shuttle but is pending approval. Please switch to a new registration.',
     pendingCancel: 'Code “{code}” is registered for the shuttle but is pending cancellation. Please switch to a new registration.',
     alreadyRegistered: 'Code “{code}” is already registered for the shuttle.',
+    alreadyCancelled: 'Code “{code}” is already cancelled for the shuttle.',
     invalidCancelDate: 'Please choose a different cancellation date.',
     startNfc: 'Start NFC',
     stopNfc: 'Stop NFC',

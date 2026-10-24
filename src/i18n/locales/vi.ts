@@ -71,6 +71,7 @@ const vi: MessageSchema = {
     pendingApproval: 'Mã “{code}” đã đăng ký đi xe đưa rước nhưng đang chờ duyệt. Vui lòng liên hệ bộ phận GA.',
     pendingCancel: 'Mã “{code}” đã đăng ký đi xe đưa rước nhưng đang chờ hủy. Vui lòng liên hệ bộ phận GA.',
     alreadyRegistered: 'Mã “{code}” đã đăng ký đi xe đưa rước.',
+    alreadyCancelled: 'Mã “{code}” đã hủy đăng ký đi xe đưa rước.',
     invalidCancelDate: 'Vui lòng chọn lại ngày hủy đăng ký.',
     startNfc: 'Bật NFC',
     stopNfc: 'Dừng NFC',

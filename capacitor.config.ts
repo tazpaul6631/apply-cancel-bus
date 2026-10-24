@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
   appId: 'com.srcvip.app',
-  appName: 'SRC VIP',
+  appName: 'Đặt/Hủy Bus',
   webDir: 'dist',
   server: {
     // HTTP page so the WebView can call an HTTP API (https://localhost + http://API = mixed content).

@@ -71,6 +71,7 @@ const zhTW: MessageSchema = {
     pendingApproval: '員工「{code}」已登記交通車，但尚未獲得批准。請轉到新的登記。',
     pendingCancel: '員工「{code}」已登記交通車，但尚未獲得批准。請轉到新的登記。',
     alreadyRegistered: '員工「{code}」已登記交通車。',
+    alreadyCancelled: '員工「{code}」已取消登記交通車。',
     invalidCancelDate: '請重新選擇取消日期。',
     startNfc: '開啟 NFC',
     stopNfc: '停止 NFC',

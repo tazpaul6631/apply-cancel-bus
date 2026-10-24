@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import type { PluginListenerHandle } from '@capacitor/core'
 import { useI18n } from 'vue-i18n'
 import { useToast } from 'primevue/usetoast'
 import Button from '@/components/ui/AppButton.vue'
@@ -225,6 +226,7 @@ const RETURN_TO_CHOICE_ERRORS = new Set([
   'PENDING_APPROVAL',
   'ALREADY_REGISTERED',
   'PENDING_CANCEL',
+  'ALREADY_CANCELLED',
 ])
 
 function returnToChoice() {
@@ -236,6 +238,41 @@ function returnToChoice() {
   step.value = 'choice'
 }
 
+function closeIdentifyDialog(): boolean {
+  if (nfcDialog.value) {
+    nfcDialog.value = false
+    return true
+  }
+  if (inputDialog.value) {
+    inputDialog.value = false
+    return true
+  }
+  if (cccdDialog.value) {
+    cccdDialog.value = false
+    return true
+  }
+  return false
+}
+
+function onIdentifyBackButton() {
+  if (step.value !== 'identify') return
+  if (closeIdentifyDialog()) return
+  returnToChoice()
+}
+
+let backButtonListener: PluginListenerHandle | undefined
+
+async function bindIdentifyBackButton() {
+  if (!isNative() || backButtonListener) return
+  const { App } = await import('@capacitor/app')
+  backButtonListener = await App.addListener('backButton', onIdentifyBackButton)
+}
+
+async function unbindIdentifyBackButton() {
+  await backButtonListener?.remove()
+  backButtonListener = undefined
+}
+
 function apiErrorText(code: string, employeeCode: string) {
   if (code === 'EMPLOYEE_NOT_FOUND') return t('shuttle.employeeNotFound', { code: employeeCode })
   if (code === 'REGISTRATION_NOT_FOUND') return t('shuttle.registrationNotFound', { code: employeeCode })
@@ -243,6 +280,7 @@ function apiErrorText(code: string, employeeCode: string) {
   if (code === 'PENDING_APPROVAL') return t('shuttle.pendingApproval', { code: employeeCode })
   if (code === 'ALREADY_REGISTERED') return t('shuttle.alreadyRegistered', { code: employeeCode })
   if (code === 'PENDING_CANCEL') return t('shuttle.pendingCancel', { code: employeeCode })
+  if (code === 'ALREADY_CANCELLED') return t('shuttle.alreadyCancelled', { code: employeeCode })
   if (code === 'INVALID_CANCEL_DATE') return t('shuttle.invalidCancelDate')
   return code
 }
@@ -633,10 +671,20 @@ async function submitAgreement() {
   step.value = 'choice'
 }
 
+onMounted(() => {
+  if (step.value === 'identify') void bindIdentifyBackButton()
+})
+
+watch(step, (next) => {
+  if (next === 'identify') void bindIdentifyBackButton()
+  else void unbindIdentifyBackButton()
+})
+
 onUnmounted(() => {
   cancelSignPrepare()
   void unlockOrientation()
   void stopNfc()
+  void unbindIdentifyBackButton()
 })
 </script>
 
