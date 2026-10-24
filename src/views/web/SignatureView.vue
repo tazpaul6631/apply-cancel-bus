@@ -887,14 +887,10 @@ onUnmounted(() => {
         </div>
 
         <div class="mb-4 space-y-2 text-sm text-slate-700">
-          <template v-if="agreeMode === 'register'">
-            <div class="rounded-xl border border-line bg-slate-50 p-3">
-              <p class="m-0 mb-2 text-sm font-semibold text-slate-900">{{ t('shuttle.termsRegisterHeading') }}</p>
-              <div class="terms-html" v-html="agreementHtml" />
-            </div>
-          </template>
-          <div v-else class="rounded-xl border border-line bg-slate-50 p-3">
-            <strong class="m-0 mb-2 text-lg">{{ t('shuttle.termsCancelHeading') }}</strong>
+          <div class="rounded-xl border border-line bg-slate-50 p-3">
+            <p class="m-0 mb-2 text-sm font-semibold text-slate-900">{{
+              t(agreeMode === 'register' ? 'shuttle.termsRegisterHeading' : 'shuttle.termsCancelHeading')
+            }}</p>
             <div class="terms-html" v-html="agreementHtml" />
           </div>
         </div>
