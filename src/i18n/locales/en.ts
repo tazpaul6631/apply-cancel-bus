@@ -66,6 +66,7 @@ const en = {
     vehicleNotFound: 'Employee “{code}” has not confirmed a shuttle route number. Please contact the GA department.',
     pendingApproval: 'Employee “{code}” is registered for the shuttle but has not been approved yet. Please contact the GA department.',
     pendingCancel: 'Employee “{code}” is registered for the shuttle, but the cancellation request is pending approval. Please contact the GA department.',
+    pendingGaConfirm: 'Employee “{code}” is registered for the shuttle, but the confirmation request is pending approval. Please contact the GA department.',
     alreadyRegistered: 'Employee “{code}” is already registered for the shuttle.',
     alreadyCancelled: 'Employee “{code}” has already cancelled the shuttle ride.',
     invalidCancelDate: 'Please select the cancellation date again.',

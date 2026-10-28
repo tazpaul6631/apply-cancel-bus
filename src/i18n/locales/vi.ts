@@ -68,6 +68,7 @@ const vi: MessageSchema = {
     vehicleNotFound: 'Mã “{code}” chưa đăng ký biển số xe đưa rước. Vui lòng liên hệ bộ phận GA.',
     pendingApproval: 'Mã “{code}” đã đăng ký đi xe đưa rước nhưng đang chờ duyệt. Vui lòng liên hệ bộ phận GA.',
     pendingCancel: 'Mã “{code}” đã đăng ký đi xe đưa rước nhưng đang chờ hủy. Vui lòng liên hệ bộ phận GA.',
+    pendingGaConfirm: 'Mã “{code}” đã đăng ký đi xe đưa rước nhưng đang chờ bộ phận GA xác nhận. Vui lòng liên hệ bộ phận GA.',
     alreadyRegistered: 'Mã “{code}” đã đăng ký đi xe đưa rước.',
     alreadyCancelled: 'Mã “{code}” đã hủy đăng ký đi xe đưa rước.',
     invalidCancelDate: 'Vui lòng chọn lại ngày hủy đăng ký.',

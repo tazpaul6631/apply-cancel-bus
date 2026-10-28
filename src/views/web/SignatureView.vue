@@ -228,6 +228,7 @@ const RETURN_TO_CHOICE_ERRORS = new Set([
   'ALREADY_REGISTERED',
   'PENDING_CANCEL',
   'ALREADY_CANCELLED',
+  'PENDING_GA_CONFIRM',
 ])
 
 function returnToChoice() {
@@ -279,6 +280,7 @@ function apiErrorText(code: string, employeeCode: string) {
   if (code === 'PENDING_CANCEL') return t('shuttle.pendingCancel', { code: employeeCode })
   if (code === 'ALREADY_CANCELLED') return t('shuttle.alreadyCancelled', { code: employeeCode })
   if (code === 'HR_NOT_FOUND') return t('shuttle.hrNotFound', { code: employeeCode })
+  if (code === 'PENDING_GA_CONFIRM') return t('shuttle.pendingGaConfirm', { code: employeeCode })
   if (code === 'INVALID_CANCEL_DATE') return t('shuttle.invalidCancelDate')
   return code
 }

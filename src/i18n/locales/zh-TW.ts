@@ -68,6 +68,7 @@ const zhTW: MessageSchema = {
     vehicleNotFound: '員工「{code}」尚未確認交通車路線編號，請聯繫 GA 部門。',
     pendingApproval: '員工「{code}」已登記搭車，但尚未獲得核准。請聯繫 GA 部門。',
     pendingCancel: '員工「{code}」已登記搭車，但取消申請尚待核准。請聯繫 GA 部門。',
+    pendingGaConfirm: '員工「{code}」已登記搭車，但交通車路線編號確認申請尚待核准。請聯繫 GA 部門。',
     alreadyRegistered: '員工「{code}」已登記搭車。',
     alreadyCancelled: '員工「{code}」已取消搭車。',
     invalidCancelDate: '請重新選擇取消登記日期。',
