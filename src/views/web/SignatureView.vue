@@ -23,6 +23,7 @@ import {
   getEmployee,
   getEmployeeForCancel,
   sanitizeAgreementHtml,
+  updateHrConfirmDate,
 } from '@/services/employee-registration'
 import { lockLandscape, unlockOrientation } from '@/services/signature'
 import {
@@ -30,10 +31,11 @@ import {
   type ShuttleAgreementMode,
   type ShuttleEmployee,
 } from '@/stores/shuttle'
-import { formatDateTime } from '@/utils/format'
+import { formatDateTime, vietnamNowIso } from '@/utils/format'
 
 type FlowStep = 'choice' | 'identify' | 'agree'
-type IdentifyPanel = 'none' | 'barcode' | 'nfc' | 'input' | 'cccd'
+type IdentifyPanel = 'none' | 'barcode' | 'nfc' | 'input'
+type NfcPurpose = 'identify' | 'hrConfirm'
 
 const { t } = useI18n({ useScope: 'global' })
 const toast = useToast()
@@ -43,14 +45,14 @@ const { last, nfcOn, startNfc, stopNfc } = useScan()
 const step = ref<FlowStep>('choice')
 
 const manualCode = ref('')
-const cccdNumber = ref('')
 const scanned = ref<ShuttleEmployee | null>(null)
 const identifyPanel = ref<IdentifyPanel>('none')
 const barcodeBusy = ref(false)
 const resolving = ref(false)
 const nfcDialog = ref(false)
+const nfcPurpose = ref<NfcPurpose>('identify')
 const inputDialog = ref(false)
-const cccdDialog = ref(false)
+let hrConfirmSeq = 0
 type NfcLink = 'checking' | 'connected' | 'off' | 'none'
 const nfcLink = ref<NfcLink>('checking')
 
@@ -192,11 +194,10 @@ function chooseMode(mode: ShuttleAgreementMode) {
   cancelErrors.cancelReason = ''
   agreementDateValue.value = null
   manualCode.value = ''
-  cccdNumber.value = ''
   identifyPanel.value = 'none'
+  nfcPurpose.value = 'identify'
   nfcDialog.value = false
   inputDialog.value = false
-  cccdDialog.value = false
   void stopIdentifyHardware()
   step.value = 'identify'
 }
@@ -210,9 +211,9 @@ async function openAgreement(emp: ShuttleEmployee) {
   agreementDateValue.value =
     agreeMode.value === 'cancel' ? null : parseShuttleDate(emp.startDate)
   await stopIdentifyHardware()
+  nfcPurpose.value = 'identify'
   nfcDialog.value = false
   inputDialog.value = false
-  cccdDialog.value = false
   identifyPanel.value = 'none'
   resetAgreementFields()
   step.value = 'agree'
@@ -231,9 +232,9 @@ const RETURN_TO_CHOICE_ERRORS = new Set([
 
 function returnToChoice() {
   identifyPanel.value = 'none'
+  nfcPurpose.value = 'identify'
   nfcDialog.value = false
   inputDialog.value = false
-  cccdDialog.value = false
   void stopIdentifyHardware()
   step.value = 'choice'
 }
@@ -247,16 +248,12 @@ function closeIdentifyDialog(): boolean {
     inputDialog.value = false
     return true
   }
-  if (cccdDialog.value) {
-    cccdDialog.value = false
-    return true
-  }
   return false
 }
 
 function onIdentifyBackButton() {
-  if (step.value !== 'identify') return
   if (closeIdentifyDialog()) return
+  if (step.value !== 'identify') return
   returnToChoice()
 }
 
@@ -281,6 +278,7 @@ function apiErrorText(code: string, employeeCode: string) {
   if (code === 'ALREADY_REGISTERED') return t('shuttle.alreadyRegistered', { code: employeeCode })
   if (code === 'PENDING_CANCEL') return t('shuttle.pendingCancel', { code: employeeCode })
   if (code === 'ALREADY_CANCELLED') return t('shuttle.alreadyCancelled', { code: employeeCode })
+  if (code === 'HR_NOT_FOUND') return t('shuttle.hrNotFound', { code: employeeCode })
   if (code === 'INVALID_CANCEL_DATE') return t('shuttle.invalidCancelDate')
   return code
 }
@@ -299,13 +297,15 @@ async function resolveEmployee(code: string) {
     const startDate = normalizeShuttleDate(info.startUseDate ?? '')
     await openAgreement({
       cardId: info.employeeId?.trim() || trimmed,
+      citizenId: info.citizenId?.trim() || '',
       name: info.employeeName ?? '',
       dept: info.departmentName ?? '',
-      route: info.routeName ?? '',
+      routeNumber: info.routeNumber ?? '',
+      routeName: info.routeName ?? '',
       startDate,
       endDate: '',
-      plate: info.numberPlate ?? '',
       cancelReason: '',
+      employeeRegistrationRouteId: info.employeeRegistrationRouteId?.trim() || null,
     })
   } catch (err) {
     if (seq !== lookupSeq) return
@@ -371,11 +371,10 @@ async function toggleBarcodePanel() {
   if (barcodeBusy.value) return
   nfcDialog.value = false
   inputDialog.value = false
-  cccdDialog.value = false
   await stopIdentifyHardware()
   if (!isNative()) {
     identifyPanel.value = 'none'
-    toast.add({ severity: 'warn', summary: t('shuttle.barcodeNativeOnly'), life: 3500 })
+    toast.add({ severity: 'warn', summary: t('shuttle.barcodeNativeOnly'), life: 6500 })
     return
   }
   identifyPanel.value = 'barcode'
@@ -388,7 +387,7 @@ async function toggleBarcodePanel() {
       toast.add({
         severity: 'warn',
         summary: err instanceof Error ? err.message : String(err),
-        life: 3500,
+        life: 6500,
       })
     }
   } finally {
@@ -418,7 +417,7 @@ async function refreshNfcLink() {
     toast.add({
       severity: 'warn',
       summary: err instanceof Error ? err.message : String(err),
-      life: 3500,
+      life: 6500,
     })
   }
 }
@@ -431,7 +430,6 @@ async function toggleNfcPanel() {
     return
   }
   inputDialog.value = false
-  cccdDialog.value = false
   try {
     const status = await nfcStatus()
     if (status !== 'NFC_OK' && status !== 'NO_NFC') {
@@ -443,10 +441,11 @@ async function toggleNfcPanel() {
     toast.add({
       severity: 'warn',
       summary: err instanceof Error ? err.message : String(err),
-      life: 3500,
+      life: 6500,
     })
     return
   }
+  nfcPurpose.value = 'identify'
   identifyPanel.value = 'nfc'
   nfcDialog.value = true
   await refreshNfcLink()
@@ -459,43 +458,15 @@ function toggleInputPanel() {
     return
   }
   nfcDialog.value = false
-  cccdDialog.value = false
   void stopIdentifyHardware()
   identifyPanel.value = 'input'
   inputDialog.value = true
 }
 
-function toggleCccdPanel() {
-  if (cccdDialog.value) {
-    cccdDialog.value = false
-    if (identifyPanel.value === 'cccd') identifyPanel.value = 'none'
-    return
-  }
-  nfcDialog.value = false
-  inputDialog.value = false
-  void stopIdentifyHardware()
-  identifyPanel.value = 'cccd'
-  cccdDialog.value = true
-}
-
-function onCccdDialogHide() {
-  if (identifyPanel.value === 'cccd') identifyPanel.value = 'none'
-  cccdNumber.value = ''
-}
-
-function onCccdInput(value: string | undefined) {
-  cccdNumber.value = (value ?? '').replace(/\D/g, '').slice(0, 12)
-}
-
-function applyCccd() {
-  const code = cccdNumber.value.replace(/\D/g, '').slice(0, 12)
-  if (!code) return
-  cccdNumber.value = code
-  void resolveEmployee(code)
-}
-
 async function onNfcDialogHide() {
+  hrConfirmSeq += 1
   if (identifyPanel.value === 'nfc') identifyPanel.value = 'none'
+  if (nfcPurpose.value === 'hrConfirm') nfcPurpose.value = 'identify'
   await stopNfc()
 }
 
@@ -528,8 +499,14 @@ const nfcLinkIcon = computed(() => {
 })
 
 watch(last, (v) => {
-  if (step.value !== 'identify' || !v?.value) return
-  void resolveEmployee(v.value)
+  if (!v?.value) return
+  if (step.value === 'identify' && nfcPurpose.value === 'identify') {
+    void resolveEmployee(v.value)
+    return
+  }
+  if (step.value === 'agree' && nfcPurpose.value === 'hrConfirm' && nfcDialog.value) {
+    void confirmHrAndSubmit(v.value)
+  }
 })
 
 watch(nfcOn, (on) => {
@@ -558,7 +535,7 @@ watch(agreementDateValue, (date) => {
     agreementDateValue.value = null
     scanned.value.endDate = ''
     if (message) cancelErrors.endDate = message
-    toast.add({ severity: 'warn', summary: message ?? '', life: 3500 })
+    toast.add({ severity: 'warn', summary: message ?? '', life: 6500 })
     return
   }
   scanned.value.endDate = date ? formatShuttleDate(date) : ''
@@ -600,7 +577,7 @@ function closeSignDialog() {
 async function confirmDialogSign() {
   const dataUrl = dialogPadRef.value?.save() || ''
   if (!dataUrl) {
-    toast.add({ severity: 'warn', summary: t('shuttle.needSign'), life: 2500 })
+    toast.add({ severity: 'warn', summary: t('shuttle.needSign'), life: 6500 })
     return
   }
   signature.value = dataUrl
@@ -610,8 +587,8 @@ async function confirmDialogSign() {
   agreeScrollRef.value?.scrollTo({ top: agreeScrollRef.value.scrollHeight, behavior: 'smooth' })
 }
 
-async function submitAgreement() {
-  if (!scanned.value || submitting.value) return
+function validateAgreement(): boolean {
+  if (!scanned.value) return false
   if (agreeMode.value === 'cancel') {
     const endDate = scanned.value.endDate.trim()
     const cancelReason = scanned.value.cancelReason.trim()
@@ -626,58 +603,144 @@ async function submitAgreement() {
       toast.add({
         severity: 'warn',
         summary: invalidDateMessage ?? t('shuttle.demandRequired'),
-        life: invalidDateMessage ? 3500 : 2500,
+        life: invalidDateMessage ? 6500 : 6500,
       })
       agreeScrollRef.value?.scrollTo({ top: 0, behavior: 'smooth' })
-      return
+      return false
     }
     scanned.value.endDate = endDate
     scanned.value.cancelReason = cancelReason
   }
   if (!signature.value) {
-    toast.add({ severity: 'warn', summary: t('shuttle.needSign'), life: 2500 })
+    toast.add({ severity: 'warn', summary: t('shuttle.needSign'), life: 6500 })
+    return false
+  }
+  return true
+}
+
+async function openHrConfirmNfc() {
+  if (nfcDialog.value) return
+  try {
+    const status = await nfcStatus()
+    if (status !== 'NFC_OK' && status !== 'NO_NFC') {
+      await openNfcSettings()
+      return
+    }
+  } catch (err) {
+    toast.add({
+      severity: 'warn',
+      summary: err instanceof Error ? err.message : String(err),
+      life: 6500,
+    })
     return
   }
+  nfcPurpose.value = 'hrConfirm'
+  nfcDialog.value = true
+  await refreshNfcLink()
+}
+
+async function confirmHrAndSubmit(code: string) {
+  const trimmed = code.trim()
+  if (!trimmed || submitting.value || resolving.value) return
+  if (nfcPurpose.value !== 'hrConfirm' || !nfcDialog.value) return
+  const routeId = scanned.value?.employeeRegistrationRouteId?.trim() ?? ''
+  if (!routeId) return
+  const seq = ++hrConfirmSeq
+  resolving.value = true
+  try {
+    await updateHrConfirmDate({
+      cardNumber: trimmed,
+      employeeRegistrationRouteId: routeId,
+      hrConfirmDate: vietnamNowIso(),
+    })
+    if (seq !== hrConfirmSeq) return
+  } catch (err) {
+    if (seq !== hrConfirmSeq) return
+    const message = err instanceof Error ? err.message : String(err)
+    toast.add({
+      severity: 'warn',
+      summary: apiErrorText(message, trimmed),
+      life: 6500,
+    })
+    return
+  } finally {
+    if (seq === hrConfirmSeq) resolving.value = false
+  }
+  if (nfcPurpose.value !== 'hrConfirm' || submitting.value) return
+  nfcDialog.value = false
+  await stopNfc()
+  await sendAgreement()
+}
+
+async function submitAgreement() {
+  if (!scanned.value || submitting.value || nfcDialog.value) return
+  if (!validateAgreement()) return
+  await openHrConfirmNfc()
+}
+
+async function sendAgreement() {
+  if (!scanned.value || submitting.value) return
   submitting.value = true
   try {
     if (agreeMode.value === 'cancel') {
       await cancelRegistration({
         employeeId: scanned.value.cardId,
+        citizenId: scanned.value.citizenId,
         cancelDate: scanned.value.endDate,
         cancelReason: scanned.value.cancelReason,
         signatureDataUrl: signature.value,
       })
     } else {
-      await createSignature(scanned.value.cardId, signature.value, scanned.value.startDate)
+      await createSignature(
+        scanned.value.cardId,
+        signature.value,
+        scanned.value.startDate,
+        scanned.value.citizenId,
+      )
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     toast.add({
       severity: 'warn',
       summary: apiErrorText(message, scanned.value?.cardId ?? ''),
-      life: 4000,
+      life: 6500,
     })
     return
   } finally {
     submitting.value = false
   }
-  toast.add({ severity: 'success', summary: t('shuttle.agreeSaved'), life: 2500 })
+  toast.add({ severity: 'success', summary: t('shuttle.agreeSaved'), life: 6500 })
   scanned.value = null
   agreementHtml.value = ''
   resetAgreementFields()
   identifyPanel.value = 'none'
+  nfcPurpose.value = 'identify'
+  nfcDialog.value = false
   agreeMode.value = 'register'
   shuttle.agreementMode = 'register'
   step.value = 'choice'
 }
 
+async function syncBackButton() {
+  const needBind = step.value === 'identify' || (step.value === 'agree' && nfcDialog.value)
+  if (needBind) await bindIdentifyBackButton()
+  else await unbindIdentifyBackButton()
+}
+
 onMounted(() => {
-  if (step.value === 'identify') void bindIdentifyBackButton()
+  void syncBackButton()
 })
 
-watch(step, (next) => {
-  if (next === 'identify') void bindIdentifyBackButton()
-  else void unbindIdentifyBackButton()
+watch(
+  step,
+  (next) => {
+    shuttle.flowStep = next
+  },
+  { immediate: true },
+)
+
+watch([step, nfcDialog], () => {
+  void syncBackButton()
 })
 
 onUnmounted(() => {
@@ -709,8 +772,6 @@ onUnmounted(() => {
 
     <!-- 1 Choice -->
     <div v-if="step === 'choice'" class="choice-hero rounded-2xl border border-line bg-white p-3 shadow-panel sm:p-5">
-      <h3 class="choice-hero__title">{{ t('shuttle.choiceTitle') }}</h3>
-      <p class="choice-hero__hint">{{ t('shuttle.choicePickHint') }}</p>
       <div class="choice-hero__actions">
         <button type="button" class="choice-card choice-card--register" @click="chooseMode('register')">
           <span class="choice-card__icon"><i class="pi pi-file-edit" style="font-size: 2.25rem;" /></span>
@@ -754,34 +815,7 @@ onUnmounted(() => {
           <span class="identify-card__title">{{ t('shuttle.identifyInput') }}</span>
           <span class="identify-card__sub">{{ t('shuttle.identifyInputSub') }}</span>
         </button>
-
-        <button type="button" class="identify-card"
-          :class="{ 'identify-card--active': cccdDialog, 'identify-card--disabled': resolving }" :disabled="resolving"
-          @click="toggleCccdPanel">
-          <i class="pi pi-id-card identify-card__icon" />
-          <span class="identify-card__title">{{ t('shuttle.identifyCccd') }}</span>
-          <span class="identify-card__sub">{{ t('shuttle.identifyCccdSub') }}</span>
-        </button>
       </div>
-
-      <Dialog v-model:visible="nfcDialog" :header="t('shuttle.identifyNfc')" dismissable-mask class="identify-dialog"
-        :pt="{ root: { class: 'identify-dialog-root' }, mask: { class: 'identify-dialog-mask' } }"
-        @hide="onNfcDialogHide">
-        <div class="nfc-lottie" aria-hidden="true">
-          <Vue3Lottie v-if="nfcDialog" :animation-data="nfcTapAnimation" :height="180" :width="180" :loop="true"
-            :auto-play="true" />
-        </div>
-        <div class="nfc-link" :class="`nfc-link--${nfcLink}`" role="status">
-          <i :class="nfcLinkIcon" />
-          <strong>{{ nfcLinkTitle }}</strong>
-        </div>
-        <p class="nfc-link__hint">{{ t('shuttle.scanNfcHint') }}</p>
-        <div class="nfc-link__actions">
-          <Button :label="nfcOn ? t('shuttle.stopNfc') : t('shuttle.startNfc')"
-            :icon="nfcOn ? 'pi pi-stop' : 'pi pi-wifi'" :disabled="nfcLink === 'none' || nfcLink === 'checking'"
-            :ripple="false" @click="toggleNfcListening" size="large" />
-        </div>
-      </Dialog>
 
       <Dialog v-model:visible="inputDialog" :header="t('shuttle.inputDialogTitle')" dismissable-mask
         class="identify-dialog"
@@ -797,21 +831,6 @@ onUnmounted(() => {
         </div>
         <Button class="w-full" :label="t('shuttle.scanApply')" icon="pi pi-check" :ripple="false" :loading="resolving"
           :disabled="resolving" @click="applyManualScan" size="large" />
-      </Dialog>
-
-      <Dialog v-model:visible="cccdDialog" :header="t('shuttle.cccdDialogTitle')" dismissable-mask
-        class="identify-dialog"
-        :pt="{ root: { class: 'identify-dialog-root' }, mask: { class: 'identify-dialog-mask' } }"
-        @hide="onCccdDialogHide">
-        <div class="mt-2 mb-4">
-          <FloatLabel class="w-full">
-            <InputText id="withoutgrouping" :model-value="cccdNumber" class="w-full" inputmode="numeric" maxlength="12"
-              :placeholder="t('shuttle.cccdPh')" @update:model-value="onCccdInput" @keydown.enter="applyCccd" />
-            <label for="withoutgrouping">{{ t('shuttle.cccdLabel') }}</label>
-          </FloatLabel>
-        </div>
-        <Button class="w-full" :label="t('shuttle.scanApply')" icon="pi pi-check" :ripple="false" :loading="resolving"
-          :disabled="resolving" @click="applyCccd" size="large" />
       </Dialog>
     </div>
 
@@ -839,24 +858,30 @@ onUnmounted(() => {
           </div>
           <div>
             <FloatLabel>
+              <InputText :model-value="scanned.citizenId" class="w-full" readonly />
+              <label for="citizenId">{{ t('shuttle.citizenId') }}</label>
+            </FloatLabel>
+          </div>
+          <div>
+            <FloatLabel>
               <InputText :model-value="scanned.dept" class="w-full" readonly />
               <label for="dept">{{ t('shuttle.dept') }}</label>
             </FloatLabel>
           </div>
           <div>
             <FloatLabel>
-              <InputText :model-value="scanned.plate" class="w-full" readonly />
-              <label for="plate">{{ t('shuttle.plate') }}</label>
+              <InputText :model-value="scanned.routeNumber" class="w-full" readonly />
+              <label for="routeNumber">{{ t('shuttle.routeNumber') }}</label>
             </FloatLabel>
           </div>
           <div class="route-field">
             <FloatLabel class="route-field__line">
-              <Textarea id="route" :model-value="scanned.route" class="w-full" readonly auto-resize rows="1" />
+              <Textarea id="route" :model-value="scanned.routeName" class="w-full" readonly auto-resize rows="1" />
               <label for="route">{{ t('shuttle.route') }}</label>
             </FloatLabel>
             <FloatLabel class="route-field__wrap">
-              <Textarea id="route-mobile" :model-value="scanned.route" class="route-wrap w-full" readonly auto-resize
-                rows="1" />
+              <Textarea id="route-mobile" :model-value="scanned.routeName" class="route-wrap w-full" readonly
+                auto-resize rows="1" />
               <label for="route-mobile">{{ t('shuttle.route') }}</label>
             </FloatLabel>
           </div>
@@ -868,11 +893,11 @@ onUnmounted(() => {
                 class="datepicker-top" />
               <label for="agreementDate">{{
                 agreeMode === 'cancel' ? t('shuttle.cancelDate') : t('shuttle.startDate')
-                }}</label>
+              }}</label>
             </FloatLabel>
             <small v-if="agreeMode === 'cancel' && cancelErrors.endDate" class="p-error mt-1 block">{{
               cancelErrors.endDate
-              }}</small>
+            }}</small>
           </div>
         </div>
 
@@ -888,9 +913,6 @@ onUnmounted(() => {
 
         <div class="mb-4 space-y-2 text-sm text-slate-700">
           <div class="rounded-xl border border-line bg-slate-50 p-3">
-            <p class="m-0 mb-2 text-sm font-semibold text-slate-900">{{
-              t(agreeMode === 'register' ? 'shuttle.termsRegisterHeading' : 'shuttle.termsCancelHeading')
-            }}</p>
             <div class="terms-html" v-html="agreementHtml" />
           </div>
         </div>
@@ -923,6 +945,26 @@ onUnmounted(() => {
       </div>
     </div>
   </div>
+
+  <Dialog v-model:visible="nfcDialog"
+    :header="nfcPurpose === 'hrConfirm' ? t('shuttle.hrConfirmTitle') : t('shuttle.identifyNfc')" dismissable-mask
+    class="identify-dialog" :pt="{ root: { class: 'identify-dialog-root' }, mask: { class: 'identify-dialog-mask' } }"
+    @hide="onNfcDialogHide" closable="false">
+    <div class="nfc-lottie" aria-hidden="true">
+      <Vue3Lottie v-if="nfcDialog" :animation-data="nfcTapAnimation" :height="180" :width="180" :loop="true"
+        :auto-play="true" />
+    </div>
+    <div class="nfc-link" :class="`nfc-link--${nfcLink}`" role="status">
+      <i :class="nfcLinkIcon" />
+      <strong>{{ nfcLinkTitle }}</strong>
+    </div>
+    <p class="nfc-link__hint">{{ t('shuttle.scanNfcHint') }}</p>
+    <div class="nfc-link__actions">
+      <Button :label="nfcOn ? t('shuttle.stopNfc') : t('shuttle.startNfc')" :icon="nfcOn ? 'pi pi-stop' : 'pi pi-wifi'"
+        :disabled="nfcLink === 'none' || nfcLink === 'checking' || submitting || resolving" :ripple="false"
+        @click="toggleNfcListening" size="large" />
+    </div>
+  </Dialog>
 
   <Dialog v-model:visible="signDialog" modal :closable="false" :dismissable-mask="false" :show-header="false"
     class="shuttle-sign-dialog" :pt="{
@@ -1141,7 +1183,7 @@ onUnmounted(() => {
 
 @media (min-width: 1024px) {
   .identify-grid {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 

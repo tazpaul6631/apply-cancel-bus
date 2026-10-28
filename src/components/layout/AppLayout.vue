@@ -10,9 +10,10 @@ import { useShuttleStore } from '@/stores/shuttle'
 const { t } = useI18n({ useScope: 'global' })
 const shuttle = useShuttleStore()
 const shell = ref<DeviceShell>(detectDeviceShell())
-const title = computed(() =>
-  shuttle.agreementMode === 'cancel' ? t('nav.cancleSignature') : t('nav.signature'),
-)
+const title = computed(() => {
+  if (shuttle.flowStep === 'choice') return t('nav.manualSignature')
+  return shuttle.agreementMode === 'cancel' ? t('nav.cancelSignature') : t('nav.signature')
+})
 
 function refreshShell() {
   shell.value = detectDeviceShell()

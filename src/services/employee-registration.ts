@@ -8,10 +8,12 @@ function apiBase(): string {
 export interface EmployeeInfo {
   employeeName: string | null
   employeeId: string | null
+  citizenId: string | null
   departmentName: string | null
+  routeNumber: string | null
   routeName: string | null
-  numberPlate: string | null
   startUseDate: string | null
+  employeeRegistrationRouteId: string | null
 }
 
 interface ApiEnvelope<T> {
@@ -112,10 +114,12 @@ export async function createSignature(
   employeeId: string,
   signatureDataUrl: string,
   startUseDate: string,
+  citizenId: string,
 ): Promise<void> {
   const form = new FormData()
   form.append('employeeId', employeeId)
-  form.append('startUseDate', startUseDate.trim())
+  // form.append('citizenId', citizenId.trim())
+  // form.append('startUseDate', startUseDate.trim())
   form.append('file', signatureFile(signatureDataUrl), 'signature.png')
   const body = await readEnvelope<boolean>(
     await fetch(`${apiBase()}/sbr/EmployeeRegistrationRoute/CreateSignature`, {
@@ -128,12 +132,14 @@ export async function createSignature(
 
 export async function cancelRegistration(input: {
   employeeId: string
+  citizenId: string
   cancelDate: string
   cancelReason: string
   signatureDataUrl: string
 }): Promise<void> {
   const form = new FormData()
   form.append('employeeId', input.employeeId)
+  // form.append('citizenId', input.citizenId.trim())
   form.append('cancelDate', input.cancelDate.trim())
   form.append('cancelReason', input.cancelReason)
   form.append('file', signatureFile(input.signatureDataUrl), 'signature.png')
@@ -144,4 +150,23 @@ export async function cancelRegistration(input: {
     }),
   )
   if (body.data === false) throw new EmployeeApiError(body.message || 'REQUEST_FAILED')
+}
+
+export async function updateHrConfirmDate(input: {
+  cardNumber: string
+  employeeRegistrationRouteId: string
+  hrConfirmDate: string
+}): Promise<void> {
+  const body = await readEnvelope<boolean>(
+    await fetch(`${apiBase()}/sbr/EmployeeRegistrationRoute/UpdateHrConfirmDate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        cardNumber: input.cardNumber,
+        employeeRegistrationRouteId: input.employeeRegistrationRouteId,
+        hrConfirmDate: input.hrConfirmDate,
+      }),
+    }),
+  )
+  if (body.data === false) throw new EmployeeApiError(body.message || 'HR_NOT_FOUND')
 }
