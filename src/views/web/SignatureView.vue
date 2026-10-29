@@ -316,7 +316,7 @@ async function resolveEmployee(code: string) {
     toast.add({
       severity: 'warn',
       summary: apiErrorText(message, trimmed),
-      life: 6500,
+      life: 7000,
     })
     if (RETURN_TO_CHOICE_ERRORS.has(message)) returnToChoice()
   } finally {
@@ -376,7 +376,7 @@ async function toggleBarcodePanel() {
   await stopIdentifyHardware()
   if (!isNative()) {
     identifyPanel.value = 'none'
-    toast.add({ severity: 'warn', summary: t('shuttle.barcodeNativeOnly'), life: 6500 })
+    toast.add({ severity: 'warn', summary: t('shuttle.barcodeNativeOnly'), life: 7000 })
     return
   }
   identifyPanel.value = 'barcode'
@@ -389,7 +389,7 @@ async function toggleBarcodePanel() {
       toast.add({
         severity: 'warn',
         summary: err instanceof Error ? err.message : String(err),
-        life: 6500,
+        life: 7000,
       })
     }
   } finally {
@@ -419,7 +419,7 @@ async function refreshNfcLink() {
     toast.add({
       severity: 'warn',
       summary: err instanceof Error ? err.message : String(err),
-      life: 6500,
+      life: 7000,
     })
   }
 }
@@ -443,7 +443,7 @@ async function toggleNfcPanel() {
     toast.add({
       severity: 'warn',
       summary: err instanceof Error ? err.message : String(err),
-      life: 6500,
+      life: 7000,
     })
     return
   }
@@ -537,7 +537,7 @@ watch(agreementDateValue, (date) => {
     agreementDateValue.value = null
     scanned.value.endDate = ''
     if (message) cancelErrors.endDate = message
-    toast.add({ severity: 'warn', summary: message ?? '', life: 6500 })
+    toast.add({ severity: 'warn', summary: message ?? '', life: 7000 })
     return
   }
   scanned.value.endDate = date ? formatShuttleDate(date) : ''
@@ -579,7 +579,7 @@ function closeSignDialog() {
 async function confirmDialogSign() {
   const dataUrl = dialogPadRef.value?.save() || ''
   if (!dataUrl) {
-    toast.add({ severity: 'warn', summary: t('shuttle.needSign'), life: 6500 })
+    toast.add({ severity: 'warn', summary: t('shuttle.needSign'), life: 7000 })
     return
   }
   signature.value = dataUrl
@@ -605,7 +605,7 @@ function validateAgreement(): boolean {
       toast.add({
         severity: 'warn',
         summary: invalidDateMessage ?? t('shuttle.demandRequired'),
-        life: invalidDateMessage ? 6500 : 6500,
+        life: invalidDateMessage ? 7000 : 7000,
       })
       agreeScrollRef.value?.scrollTo({ top: 0, behavior: 'smooth' })
       return false
@@ -614,7 +614,7 @@ function validateAgreement(): boolean {
     scanned.value.cancelReason = cancelReason
   }
   if (!signature.value) {
-    toast.add({ severity: 'warn', summary: t('shuttle.needSign'), life: 6500 })
+    toast.add({ severity: 'warn', summary: t('shuttle.needSign'), life: 7000 })
     return false
   }
   return true
@@ -632,7 +632,7 @@ async function openHrConfirmNfc() {
     toast.add({
       severity: 'warn',
       summary: err instanceof Error ? err.message : String(err),
-      life: 6500,
+      life: 7000,
     })
     return
   }
@@ -662,7 +662,7 @@ async function confirmHrAndSubmit(code: string) {
     toast.add({
       severity: 'warn',
       summary: apiErrorText(message, trimmed),
-      life: 6500,
+      life: 7000,
     })
     return
   } finally {
@@ -705,13 +705,13 @@ async function sendAgreement() {
     toast.add({
       severity: 'warn',
       summary: apiErrorText(message, scanned.value?.cardId ?? ''),
-      life: 6500,
+      life: 7000,
     })
     return
   } finally {
     submitting.value = false
   }
-  toast.add({ severity: 'success', summary: t('shuttle.agreeSaved'), life: 6500 })
+  toast.add({ severity: 'success', summary: t('shuttle.agreeSaved'), life: 6000 })
   scanned.value = null
   agreementHtml.value = ''
   resetAgreementFields()
