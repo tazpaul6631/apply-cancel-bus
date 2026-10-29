@@ -2,7 +2,6 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import type { PluginListenerHandle } from '@capacitor/core'
 import { useI18n } from 'vue-i18n'
-import { useToast } from 'primevue/usetoast'
 import Button from '@/components/ui/AppButton.vue'
 import InputText from '@/components/ui/AppInputText.vue'
 import DatePicker from 'primevue/datepicker'
@@ -38,8 +37,42 @@ type IdentifyPanel = 'none' | 'barcode' | 'nfc' | 'input'
 type NfcPurpose = 'identify' | 'hrConfirm'
 
 const { t } = useI18n({ useScope: 'global' })
-const toast = useToast()
 const shuttle = useShuttleStore()
+type AlertSeverity = 'warn' | 'success'
+const ALERT_SECONDS = 15
+const alertVisible = ref(false)
+const alertMessage = ref('')
+const alertSeverity = ref<AlertSeverity>('warn')
+const alertSeconds = ref(ALERT_SECONDS)
+let alertTimer = 0
+
+function closeAlert() {
+  if (alertTimer) {
+    window.clearInterval(alertTimer)
+    alertTimer = 0
+  }
+  alertVisible.value = false
+}
+
+function showAlert(message: string, severity: AlertSeverity = 'warn') {
+  const text = message.trim()
+  if (!text) return
+  if (alertTimer) {
+    window.clearInterval(alertTimer)
+    alertTimer = 0
+  }
+  alertMessage.value = text
+  alertSeverity.value = severity
+  alertSeconds.value = ALERT_SECONDS
+  alertVisible.value = true
+  alertTimer = window.setInterval(() => {
+    if (alertSeconds.value <= 1) {
+      closeAlert()
+      return
+    }
+    alertSeconds.value -= 1
+  }, 1000)
+}
 const { last, nfcOn, startNfc, stopNfc } = useScan()
 
 const step = ref<FlowStep>('choice')
@@ -313,11 +346,7 @@ async function resolveEmployee(code: string) {
     if (seq !== lookupSeq) return
     agreementHtml.value = ''
     const message = err instanceof Error ? err.message : String(err)
-    toast.add({
-      severity: 'warn',
-      summary: apiErrorText(message, trimmed),
-      life: 7000,
-    })
+    showAlert(apiErrorText(message, trimmed))
     if (RETURN_TO_CHOICE_ERRORS.has(message)) returnToChoice()
   } finally {
     if (seq === lookupSeq) resolving.value = false
@@ -376,7 +405,7 @@ async function toggleBarcodePanel() {
   await stopIdentifyHardware()
   if (!isNative()) {
     identifyPanel.value = 'none'
-    toast.add({ severity: 'warn', summary: t('shuttle.barcodeNativeOnly'), life: 7000 })
+    showAlert(t('shuttle.barcodeNativeOnly'))
     return
   }
   identifyPanel.value = 'barcode'
@@ -386,11 +415,7 @@ async function toggleBarcodePanel() {
     await resolveEmployee(result.value)
   } catch (err) {
     if (!isScanCanceled(err)) {
-      toast.add({
-        severity: 'warn',
-        summary: err instanceof Error ? err.message : String(err),
-        life: 7000,
-      })
+      showAlert(err instanceof Error ? err.message : String(err))
     }
   } finally {
     barcodeBusy.value = false
@@ -416,11 +441,7 @@ async function refreshNfcLink() {
     nfcLink.value = nfcOn.value ? 'connected' : 'off'
   } catch (err) {
     nfcLink.value = 'off'
-    toast.add({
-      severity: 'warn',
-      summary: err instanceof Error ? err.message : String(err),
-      life: 7000,
-    })
+    showAlert(err instanceof Error ? err.message : String(err))
   }
 }
 
@@ -440,11 +461,7 @@ async function toggleNfcPanel() {
       return
     }
   } catch (err) {
-    toast.add({
-      severity: 'warn',
-      summary: err instanceof Error ? err.message : String(err),
-      life: 7000,
-    })
+    showAlert(err instanceof Error ? err.message : String(err))
     return
   }
   nfcPurpose.value = 'identify'
@@ -537,7 +554,7 @@ watch(agreementDateValue, (date) => {
     agreementDateValue.value = null
     scanned.value.endDate = ''
     if (message) cancelErrors.endDate = message
-    toast.add({ severity: 'warn', summary: message ?? '', life: 7000 })
+    showAlert(message ?? '')
     return
   }
   scanned.value.endDate = date ? formatShuttleDate(date) : ''
@@ -579,7 +596,7 @@ function closeSignDialog() {
 async function confirmDialogSign() {
   const dataUrl = dialogPadRef.value?.save() || ''
   if (!dataUrl) {
-    toast.add({ severity: 'warn', summary: t('shuttle.needSign'), life: 7000 })
+    showAlert(t('shuttle.needSign'))
     return
   }
   signature.value = dataUrl
@@ -602,11 +619,7 @@ function validateAgreement(): boolean {
       : (invalidDateMessage ?? '')
     cancelErrors.cancelReason = cancelReason ? '' : t('shuttle.cancelReasonRequired')
     if (!endDate || !cancelReason || tooEarly) {
-      toast.add({
-        severity: 'warn',
-        summary: invalidDateMessage ?? t('shuttle.demandRequired'),
-        life: invalidDateMessage ? 7000 : 7000,
-      })
+      showAlert(invalidDateMessage ?? t('shuttle.demandRequired'))
       agreeScrollRef.value?.scrollTo({ top: 0, behavior: 'smooth' })
       return false
     }
@@ -614,7 +627,7 @@ function validateAgreement(): boolean {
     scanned.value.cancelReason = cancelReason
   }
   if (!signature.value) {
-    toast.add({ severity: 'warn', summary: t('shuttle.needSign'), life: 7000 })
+    showAlert(t('shuttle.needSign'))
     return false
   }
   return true
@@ -629,11 +642,7 @@ async function openHrConfirmNfc() {
       return
     }
   } catch (err) {
-    toast.add({
-      severity: 'warn',
-      summary: err instanceof Error ? err.message : String(err),
-      life: 7000,
-    })
+    showAlert(err instanceof Error ? err.message : String(err))
     return
   }
   nfcPurpose.value = 'hrConfirm'
@@ -659,11 +668,7 @@ async function confirmHrAndSubmit(code: string) {
   } catch (err) {
     if (seq !== hrConfirmSeq) return
     const message = err instanceof Error ? err.message : String(err)
-    toast.add({
-      severity: 'warn',
-      summary: apiErrorText(message, trimmed),
-      life: 7000,
-    })
+    showAlert(apiErrorText(message, trimmed))
     return
   } finally {
     if (seq === hrConfirmSeq) resolving.value = false
@@ -702,16 +707,12 @@ async function sendAgreement() {
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    toast.add({
-      severity: 'warn',
-      summary: apiErrorText(message, scanned.value?.cardId ?? ''),
-      life: 7000,
-    })
+    showAlert(apiErrorText(message, scanned.value?.cardId ?? ''))
     return
   } finally {
     submitting.value = false
   }
-  toast.add({ severity: 'success', summary: t('shuttle.agreeSaved'), life: 6000 })
+  showAlert(t('shuttle.agreeSaved'), 'success')
   scanned.value = null
   agreementHtml.value = ''
   resetAgreementFields()
@@ -746,6 +747,7 @@ watch([step, nfcDialog], () => {
 })
 
 onUnmounted(() => {
+  closeAlert()
   cancelSignPrepare()
   void unlockOrientation()
   void stopNfc()
@@ -947,6 +949,13 @@ onUnmounted(() => {
       </div>
     </div>
   </div>
+
+  <Dialog v-model:visible="alertVisible" modal :dismissable-mask="false" :show-header="false" class="alert-dialog"
+    :pt="{ root: { class: 'alert-dialog-root' }, mask: { class: 'alert-dialog-mask' } }" @hide="closeAlert">
+    <p class="alert-dialog__message" :class="`alert-dialog__message--${alertSeverity}`">{{ alertMessage }}</p>
+    <Button class="w-full" :label="`${t('common.cancel')} (${alertSeconds})`" icon="pi pi-times" :ripple="false"
+      @click="closeAlert" size="large" />
+  </Dialog>
 
   <Dialog v-model:visible="nfcDialog"
     :header="nfcPurpose === 'hrConfirm' ? t('shuttle.hrConfirmTitle') : t('shuttle.identifyNfc')" dismissable-mask
@@ -1520,7 +1529,8 @@ onUnmounted(() => {
 
 /* Dialog is teleported, so these rules must be global to reach the root. */
 :global(.p-dialog-mask:has(.shuttle-sign-dialog-root)),
-:global(.identify-dialog-mask) {
+:global(.identify-dialog-mask),
+:global(.alert-dialog-mask) {
   padding: calc(1rem + var(--safe-top, 0px)) calc(1rem + var(--safe-right, 0px)) calc(1rem + var(--safe-bottom, 0px)) calc(1rem + var(--safe-left, 0px)) !important;
   align-items: center !important;
   justify-content: center !important;
@@ -1537,10 +1547,34 @@ onUnmounted(() => {
   border-radius: 1rem !important;
 }
 
-:global(.identify-dialog-root) {
+:global(.identify-dialog-root),
+:global(.alert-dialog-root) {
   width: min(26rem, calc(100vw - 2rem - var(--safe-left, 0px) - var(--safe-right, 0px))) !important;
   max-height: min(78dvh, calc(100dvh - 2rem - var(--safe-top, 0px) - var(--safe-bottom, 0px))) !important;
   margin: 0 !important;
+}
+
+.alert-dialog__message {
+  margin: 1rem 0;
+  padding: 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid;
+  box-shadow: 0 0 10px 0 rgba(0, 0, 0, 0.1);
+  font-size: var(--type-body);
+  line-height: 1.45;
+  text-align: center;
+}
+
+.alert-dialog__message--warn {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #9a3412;
+}
+
+.alert-dialog__message--success {
+  background: #e3f4ec;
+  border-color: #29df8a;
+  color: #166534;
 }
 
 :global(.shuttle-sign-dialog-content) {
