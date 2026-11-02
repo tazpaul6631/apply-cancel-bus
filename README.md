@@ -54,7 +54,7 @@ npm run cap:android
 
 iOS: chỉ trên macOS — `npx cap add ios`.
 
-Push `main` hoặc **Actions → src-vip-android** build APK + AAB.
+Push `main` hoặc `app-apply-cancel-bus`, hoặc **Actions → src-vip-android** (chọn nhánh) để build APK + AAB.
 
 ## Quyền native
 

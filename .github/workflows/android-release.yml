@@ -2,7 +2,7 @@ name: src-vip-android
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "app-apply-cancel-bus"]
   workflow_dispatch:
 
 jobs:
