@@ -9,7 +9,7 @@ android {
     namespace "com.srcvip.app"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.srcvip.app"
+        applicationId "applycancelbus.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode project.hasProperty('appVersionCode') ? project.property('appVersionCode').toInteger() : 1
