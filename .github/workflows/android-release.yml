@@ -53,17 +53,32 @@ jobs:
 
       - name: Decode signing keystore
         env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "Missing secret ANDROID_KEYSTORE_BASE64"
+          missing=0
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "Missing secret $name"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Add the missing secrets in GitHub Settings → Secrets and variables → Actions"
             exit 1
           fi
           mkdir -p android/keystore
-          echo "$KEYSTORE_BASE64" | base64 -d > android/keystore/srcvip-release.jks
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > android/keystore/srcvip-release.jks
+          if [ ! -s android/keystore/srcvip-release.jks ]; then
+            echo "Decoded keystore is empty"
+            exit 1
+          fi
 
       - name: Build Android APK and App Bundle (Release)
         env:
+          ANDROID_KEYSTORE_FILE: ${{ github.workspace }}/android/keystore/srcvip-release.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -76,11 +91,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease bundleRelease \
             -PappVersionCode=$VERSION_CODE \
-            -PappVersionName=$VERSION_NAME \
-            -Pandroid.injected.signing.store.file=$GITHUB_WORKSPACE/android/keystore/srcvip-release.jks \
-            -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
-            -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
-            -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
+            -PappVersionName=$VERSION_NAME
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
