@@ -119,42 +119,6 @@ function formatShuttleDate(date: Date): string {
   return `${day}/${month}/${date.getFullYear()}`
 }
 
-function startOfDay(date: Date): number {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
-}
-
-function todayDate(): Date {
-  const now = new Date()
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate())
-}
-
-function startUseDate(): Date | null {
-  return parseShuttleDate(scanned.value?.startDate ?? '')
-}
-
-function isCancelDateAllowed(date: Date): boolean {
-  const min = cancelMinDate.value
-  if (!min) return true
-  return startOfDay(date) >= startOfDay(min)
-}
-
-function cancelDateInvalidMessage(): string | null {
-  const min = cancelMinDate.value
-  const start = startUseDate()
-  if (!min) return null
-  if (start && startOfDay(min) > startOfDay(start)) {
-    return t('shuttle.cancelDateFromToday', { date: formatShuttleDate(min) })
-  }
-  return t('shuttle.cancelDateAfterStart', { date: formatShuttleDate(min) })
-}
-
-const cancelMinDate = computed(() => {
-  if (agreeMode.value !== 'cancel') return undefined
-  const start = startUseDate()
-  const today = todayDate()
-  if (!start) return today
-  return startOfDay(start) > startOfDay(today) ? start : today
-})
 const submitting = ref(false)
 const signature = ref('')
 const signedAt = ref(new Date())
@@ -549,14 +513,6 @@ watch(
 
 watch(agreementDateValue, (date) => {
   if (!scanned.value || agreeMode.value !== 'cancel') return
-  if (date && !isCancelDateAllowed(date)) {
-    const message = cancelDateInvalidMessage()
-    agreementDateValue.value = null
-    scanned.value.endDate = ''
-    if (message) cancelErrors.endDate = message
-    showAlert(message ?? '')
-    return
-  }
   scanned.value.endDate = date ? formatShuttleDate(date) : ''
   if (date) cancelErrors.endDate = ''
 })
@@ -611,15 +567,10 @@ function validateAgreement(): boolean {
   if (agreeMode.value === 'cancel') {
     const endDate = scanned.value.endDate.trim()
     const cancelReason = scanned.value.cancelReason.trim()
-    const parsedEnd = parseShuttleDate(endDate)
-    const tooEarly = !!parsedEnd && !isCancelDateAllowed(parsedEnd)
-    const invalidDateMessage = tooEarly ? cancelDateInvalidMessage() : null
-    cancelErrors.endDate = !endDate
-      ? t('shuttle.cancelDateRequired')
-      : (invalidDateMessage ?? '')
+    cancelErrors.endDate = endDate ? '' : t('shuttle.cancelDateRequired')
     cancelErrors.cancelReason = cancelReason ? '' : t('shuttle.cancelReasonRequired')
-    if (!endDate || !cancelReason || tooEarly) {
-      showAlert(invalidDateMessage ?? t('shuttle.demandRequired'))
+    if (!endDate || !cancelReason) {
+      showAlert(t('shuttle.demandRequired'))
       agreeScrollRef.value?.scrollTo({ top: 0, behavior: 'smooth' })
       return false
     }
@@ -893,8 +844,7 @@ onUnmounted(() => {
             <FloatLabel>
               <DatePicker v-model="agreementDateValue" inputId="agreementDate" dateFormat="dd/mm/yy"
                 :showIcon="agreeMode === 'cancel'" iconDisplay="input" fluid :readonly="agreeMode !== 'cancel'"
-                :minDate="cancelMinDate" :invalid="agreeMode === 'cancel' && !!cancelErrors.endDate" appendTo="self"
-                class="datepicker-top" />
+                :invalid="agreeMode === 'cancel' && !!cancelErrors.endDate" appendTo="self" class="datepicker-top" />
               <label for="agreementDate">{{
                 agreeMode === 'cancel' ? t('shuttle.cancelDate') : t('shuttle.startDate')
               }}</label>
