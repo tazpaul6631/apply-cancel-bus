@@ -97,12 +97,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: src-vip-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: android/app/build/outputs/apk/release/apply-cancel-bus.apk
           retention-days: 7
 
       - name: Upload AAB Artifact
         uses: actions/upload-artifact@v4
         with:
           name: src-vip-aab
-          path: android/app/build/outputs/bundle/release/app-release.aab
+          path: android/app/build/outputs/bundle/release/apply-cancel-bus.aab
           retention-days: 7
